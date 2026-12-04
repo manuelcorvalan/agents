@@ -6,11 +6,11 @@
 //   node bin/factory-init.mjs --check [project]   read-only drift report (default project: .)
 //   node bin/factory-init.mjs --sync [project]    write owned copies + create-only user files
 //   node bin/factory-init.mjs --sync --hook [project]   trigger mode: quiet, always exits 0 (ADR-0005)
+//   node bin/factory-init.mjs --sync --global     opt-in: copy the OpenCode files into the user OpenCode config dir
 //   node bin/factory-init.mjs --install-tools     download + verify the pinned rtk-oss into the user PATH
 //   node bin/factory-init.mjs --help
 //
 // Exit codes: 0 = no drift / sync clean (warnings allowed), 1 = drift / sync left problems, 2 = usage error.
-// Not implemented yet (later stories): --global. It is rejected as a usage error.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -34,6 +34,9 @@ const USAGE = `Usage:
                                                 changed or is wrong, always exit 0;
                                                 FACTORY_NO_AUTOSYNC=1 makes it a read-only check;
                                                 never runs claude, npx or any download
+  node bin/factory-init.mjs --sync --global     opt-in: copy the same OpenCode files into the user OpenCode
+                                                config dir ($OPENCODE_CONFIG_DIR, else $XDG_CONFIG_HOME/opencode,
+                                                else ~/.config/opencode) with its own manifest; never by a hook
   node bin/factory-init.mjs --install-tools     download the pinned rtk-oss build, verify sha256 against
                                                 tools.lock.json and upstream checksums.txt, install to
                                                 ~/.local/bin (Linux/macOS) or %LOCALAPPDATA%\\Programs\\rtk (Windows);
@@ -50,11 +53,12 @@ Exit codes: 0 = no drift / clean sync, 1 = drift / sync left problems, 2 = usage
 export const MODES = { '--check': (opts) => check(opts), '--sync': (opts) => sync(opts), '--install-tools': (opts) => installTools({ force: opts.force }) };
 
 export function parseArgs(argv) {
-  const out = { mode: null, project: null, hook: false, force: false, error: null };
+  const out = { mode: null, project: null, hook: false, force: false, global: false, error: null };
   for (const a of argv) {
     if (a === '-h' || a === '--help') return { ...out, mode: '--help' };
     if (a === '--hook') { out.hook = true; continue; }
     if (a === '--force') { out.force = true; continue; }
+    if (a === '--global') { out.global = true; continue; }
     if (a.startsWith('-')) {
       if (!(a in MODES)) return { ...out, error: `unknown option: ${a}` };
       if (out.mode) return { ...out, error: `only one mode allowed (got ${out.mode} and ${a})` };
@@ -67,6 +71,10 @@ export function parseArgs(argv) {
   if (!out.mode) return { ...out, error: 'missing mode (e.g. --check)' };
   if (out.hook && out.mode !== '--sync') return { ...out, error: '--hook is only valid with --sync' };
   if (out.force && out.mode !== '--install-tools') return { ...out, error: '--force is only valid with --install-tools' };
+  // BOOT-021 AC-2: user-global writes are explicit only, never from a SessionStart/direnv trigger.
+  if (out.global && out.hook) return { ...out, error: '--global is never run by a hook (run --sync --global by hand)' };
+  if (out.global && out.mode !== '--sync') return { ...out, error: '--global is only valid with --sync' };
+  if (out.global && out.project) return { ...out, error: '--global takes no project argument' };
   return { ...out, project: path.resolve(out.project ?? '.') };
 }
 
@@ -96,9 +104,9 @@ const selfCmd = (args) => `node ${q(SCRIPT)} ${args}`;
 // ---------------------------------------------------------------------------
 export const manifestText = (sha, prewarmedPin, files) => `${JSON.stringify({ factorySha: sha, prewarmedPin, files }, null, 2)}\n`;
 
-export function readManifest(project) {
+export function readManifest(project, rel = MANIFEST) {
   try {
-    const m = JSON.parse(fs.readFileSync(path.join(project, MANIFEST), 'utf8'));
+    const m = JSON.parse(fs.readFileSync(path.join(project, rel), 'utf8'));
     return m && typeof m.files === 'object' && m.files ? m : null;
   } catch {
     return null;
@@ -161,6 +169,27 @@ export function plan(factory) {
   return Object.fromEntries(files.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
+// --global (BOOT-021): user OpenCode config dir, same lookup as OpenCode and caveman (ADR-0005 BOOT-000).
+export const GLOBAL_MANIFEST = '.factory-manifest.json';
+export const globalDir = (home = os.homedir(), env = process.env) =>
+  env.OPENCODE_CONFIG_DIR || path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'opencode');
+// Same owned files, keyed relative to the global dir (`.opencode/agents/x.md` -> `agents/x.md`).
+export const globalPlan = (factory) => Object.fromEntries(Object.entries(plan(factory)).map(([rel, src]) => [rel.slice('.opencode/'.length), src]));
+
+// Bytes --sync writes for an owned file; --sync and --check hash the same output. mode: 'project' | 'global'.
+// Global opencode.json: `.opencode/...` instructions are project-relative and would not resolve from the
+// global dir, so they point at the absolute path of the global copy (forward slashes).
+// shortcut: only `.opencode/` entries are rewritten (the only ones copied there); others are left as is.
+export function renderOwned(rel, src, mode, targetDir) {
+  if (mode !== 'global' || rel !== 'opencode.json') return src;
+  let j;
+  try { j = JSON.parse(src.toString('utf8')); } catch { return src; }
+  if (!Array.isArray(j?.instructions)) return src;
+  j.instructions = j.instructions.map((i) => (typeof i === 'string' && i.startsWith('.opencode/')
+    ? path.join(path.resolve(targetDir), ...i.slice('.opencode/'.length).split('/')).split(path.sep).join('/') : i));
+  return Buffer.from(`${JSON.stringify(j, null, 2)}\n`);
+}
+
 // Edited by the user: --sync leaves it alone, so the fix moves it to <file>.bak first (refuses to
 // overwrite an existing .bak). Separate from the --sync command: PowerShell 5.1 has no `&&`.
 const bakFix = (dst) => `node -e "const a=process.argv[1];fs.copyFileSync(a,a+'.bak',fs.constants.COPYFILE_EXCL);fs.rmSync(a)" ${q(dst)}`;
@@ -179,7 +208,7 @@ export function checkManifest(factory, project) {
     if (!st?.isFile()) { items.push({ level: 'fail', line: `MISSING ${rel}${st ? ' (not a file)' : ''}`, fix: sync }); continue; }
     const d = sha256(fs.readFileSync(dst));
     if (d !== m.files[rel]) items.push({ level: 'fail', line: `MODIFIED ${rel}`, fix: [bakFix(dst), sync] });
-    else if (d !== sha256(fs.readFileSync(src))) items.push({ level: 'fail', line: `STALE ${rel}`, fix: sync });
+    else if (d !== sha256(renderOwned(rel, fs.readFileSync(src), 'project', project))) items.push({ level: 'fail', line: `STALE ${rel}`, fix: sync });
   }
   // No longer factory-owned: the project still works, so warn only (exit stays 0, like optional tools).
   for (const rel of Object.keys(m.files)) {
@@ -202,7 +231,7 @@ const globDirs = (base, sub = '') => {
 
 export function skillRoots(factory, home = os.homedir(), env = process.env) {
   return [
-    env.OPENCODE_SKILLS_DIR ?? path.join(home, '.config', 'opencode', 'skills'),
+    env.OPENCODE_SKILLS_DIR ?? path.join(globalDir(home, env), 'skills'),
     path.join(factory, '.opencode', 'skills'),
     ...globDirs(path.join(home, '.claude', 'plugins', 'marketplaces'), 'skills'),
     ...globDirs(path.join(home, '.claude', 'skills', 'synced')),
@@ -221,6 +250,11 @@ export function checkSkills(factory, home, env) {
   const lockPath = path.join(factory, 'agents', 'skills-lock.json');
   const skills = JSON.parse(fs.readFileSync(lockPath, 'utf8')).skills ?? {};
   const roots = skillRoots(factory, home, env);
+  // A stale user copy placed by --sync --global is refreshed by it; anything else is the user's to delete.
+  const gdir = globalDir(home, env), gm = readManifest(gdir, GLOBAL_MANIFEST);
+  const staleFix = (p) => (gm?.files?.[path.relative(gdir, p).split(path.sep).join('/')] !== undefined
+    ? selfCmd('--sync --global')
+    : IS_WIN ? `rmdir /s /q ${q(path.dirname(p))}` : `rm -r ${q(path.dirname(p))}`);
   const repin = 'or, if the new content is intended, update computedHash in agents/skills-lock.json';
   const items = [];
   let ok = 0, skip = 0;
@@ -234,7 +268,14 @@ export function checkSkills(factory, home, env) {
     if (skillPath == null || computedHash == null) {
       items.push({ level: 'ok', line: `SKIP ${name} (built-in, not file-verifiable)` }); skip++; continue;
     }
-    const found = resolveSkill(roots, name);
+    // The factory copy is the pinned one the project loads: verify it first (diverges from legacy bin/skills-verify,
+    // which searched the user dir first and reported a stale user copy as DRIFT).
+    const facSkill = resolveSkill([roots[1]], name);
+    const found = facSkill ?? resolveSkill(roots, name);
+    const userSkill = facSkill && resolveSkill([roots[0]], name);
+    if (userSkill && !hashMatches(fs.readFileSync(userSkill), computedHash)) {
+      items.push({ level: 'warn', line: `STALE_GLOBAL_SKILL ${name} at ${userSkill} (differs from the factory pin; the project ships its own copy)`, fix: staleFix(userSkill) });
+    }
     const restore = (p) => p && p.startsWith(path.join(factory, '.opencode', 'skills') + path.sep)
       ? `git -C ${q(factory)} checkout -- ${path.relative(factory, p).split(path.sep).join('/')}`
       : `reinstall ${name} from ${skills[name].source} (${skills[name].sourceType}) ${repin}`;
@@ -421,6 +462,63 @@ export function checkClaude(factory, project, home = os.homedir()) {
   return items;
 }
 
+// Duplicate global wiring (BOOT-019, ADR-0005 migration step 11): leftovers of the pre-ADR global setup that
+// double what the project copies and the factory plugin already load. Reads files only; warnings only.
+// The global Claude rtk hook is DUPLICATE_RTK_HOOK in checkClaude.
+export function checkGlobal(factory, project, home = os.homedir(), env = process.env) {
+  const items = [];
+  const json = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
+  const rmFile = (p) => (IS_WIN ? `del ${q(p)}` : `rm ${q(p)}`);
+  const dir = globalDir(home, env);
+  const gm = readManifest(dir, GLOBAL_MANIFEST);
+  const mine = (rel) => gm?.files?.[rel] !== undefined;
+  const owned = Object.keys(plan(factory));
+  for (const n of ['agents', 'commands']) {
+    const p = path.join(dir, n), st = fs.lstatSync(p, { throwIfNoEntry: false });
+    if (st?.isSymbolicLink()) {
+      items.push({ level: 'warn', line: `GLOBAL_OPENCODE_SYMLINK ${p} -> ${fs.readlinkSync(p)} (old factory-init.legacy.sh wiring, loaded in every project)`,
+        fix: IS_WIN ? `rmdir ${q(p)} (cmd.exe; removes the link only, not its target)` : `rm ${q(p)} (removes the link only, not its target)` });
+    } else if (st?.isDirectory()) {
+      // Only names the factory also ships: a user's own global agents are not duplicates.
+      const dup = fs.readdirSync(p).filter((f) => owned.includes(`.opencode/${n}/${f}`) && !mine(`${n}/${f}`)).sort();
+      if (dup.length) items.push({ level: 'warn', line: `GLOBAL_OPENCODE_DIR ${p} has ${dup.length} factory ${n} (${dup.slice(0, 3).join(', ')}${dup.length > 3 ? ', ...' : ''}), also loaded from the project`, fix: `delete those files from ${q(p)} (keep any ${n} you wrote yourself)` });
+    }
+  }
+  // BOOT-021 AC-4: --sync --global copies plus a synced project load every agent/skill/plugin twice.
+  if (gm && readManifest(project)) {
+    items.push({ level: 'warn', line: `DUPLICATE_GLOBAL_COPY ${dir} has ${Object.keys(gm.files).length} factory files from --sync --global and the project is also synced`,
+      fix: `delete the files listed in ${q(path.join(dir, GLOBAL_MANIFEST))} from ${q(dir)}, then that manifest (or keep them and stop syncing projects)` });
+  }
+  const rtk = path.join(dir, 'plugins', 'rtk.ts');
+  if (!mine('plugins/rtk.ts') && fs.lstatSync(rtk, { throwIfNoEntry: false })) {
+    items.push({ level: 'warn', line: `GLOBAL_RTK_PLUGIN ${rtk} (rtk init -g --opencode; the project ships its own .opencode/plugins/rtk.ts)`,
+      fix: [rmFile(rtk), 'or: rtk init -g --uninstall (also removes the global Claude rtk hook and ~/.claude/RTK.md)'] });
+  }
+  const ocj = path.join(dir, 'opencode.json');
+  const oc = mine('opencode.json') ? null : json(ocj);
+  // v2 `mcp.servers.<n>` and legacy `mcp.<n>` (both accepted, ADR-0005 BOOT-000).
+  for (const [key, v] of [...Object.entries(oc?.mcp?.servers ?? {}).map(([k, x]) => [`mcp.servers.${k}`, x]), ...Object.entries(oc?.mcp ?? {}).filter(([k]) => k !== 'servers').map(([k, x]) => [`mcp.${k}`, x])]) {
+    if (/codegraph/.test(`${key} ${JSON.stringify(v)}`)) items.push({ level: 'warn', line: `GLOBAL_OPENCODE_CODEGRAPH ${key} in ${ocj} (the project opencode.json pins its own)`, fix: `remove ${key} from ${q(ocj)}` });
+  }
+  // Claude Code: user-scope caveman/ponytail (installed_plugins.json v2: { plugins: { "<n>@<mkt>": [{ scope }] } })
+  // and user enabledPlugins; the factory plugin pulls both per project as dependencies.
+  const inst = json(path.join(home, '.claude', 'plugins', 'installed_plugins.json'))?.plugins ?? {};
+  const gs = path.join(home, '.claude', 'settings.json');
+  const enabled = json(gs)?.enabledPlugins ?? {};
+  const userInst = (k) => [inst[k] ?? []].flat().some((i) => i?.scope === 'user');
+  const keys = new Set([...Object.keys(inst).filter(userInst), ...Object.keys(enabled).filter((k) => enabled[k] === true)]);
+  for (const k of [...keys].filter((x) => /^(caveman|ponytail)@/.test(x)).sort()) {
+    items.push({ level: 'warn', line: `USER_SCOPE_PLUGIN ${k} (user scope; ${PLUGIN} installs it per project)`,
+      fix: userInst(k) ? `claude plugin uninstall ${k} --scope user` : `remove enabledPlugins["${k}"] from ${q(gs)}` });
+  }
+  // User-scope MCP servers live in the top-level mcpServers of ~/.claude.json.
+  for (const [k, v] of Object.entries(json(path.join(home, '.claude.json'))?.mcpServers ?? {})) {
+    if (/codegraph/.test(`${k} ${JSON.stringify(v)}`)) items.push({ level: 'warn', line: `GLOBAL_CLAUDE_CODEGRAPH ${k} (user-scope MCP server in ~/.claude.json; the factory plugin ships codegraph)`, fix: `claude mcp remove ${q(k)} --scope user` });
+  }
+  if (!items.length) items.push({ level: 'ok', line: 'OK no duplicate global wiring' });
+  return items;
+}
+
 // Spawns the pinned codegraph MCP server and waits for the JSON-RPC initialize response (cold npx start
 // races the 30 s MCP timeout; BOOT-000). Runs in a child node so a sync caller gets control back as soon as
 // the server answers. Returns { ok, msg }.
@@ -475,7 +573,7 @@ export function check({ project, factory = FACTORY_ROOT, home = os.homedir(), en
     ...(tools ? [['tools', () => checkTools(factory, probe)]] : []),
     ['manifest', () => checkManifest(factory, project)],
     // Hook mode (tools: false) stays quiet about Claude wiring: OpenCode-only projects have no settings.json.
-    ...(tools ? [['claude', () => checkClaude(factory, project, home)], ['codegraph', () => checkCodegraph(factory, project, probeMcp)]] : []),
+    ...(tools ? [['claude', () => checkClaude(factory, project, home)], ['codegraph', () => checkCodegraph(factory, project, probeMcp)], ['global', () => checkGlobal(factory, project, home, env)]] : []),
     ['skills', () => checkSkills(factory, home, env)],
     ['vendored', () => checkVendored(factory)],
   ];
@@ -513,12 +611,29 @@ export const GITIGNORE_LINES = ['/.env', ...PLAN_DIRS.map(([, d]) => `/${d}/`), 
 
 // hook: called by a SessionStart/direnv/plugin trigger (ADR-0005 safeguards). Steps 1-5 are already
 // owned-only/create-only, so hook mode only adds the codegraph pin report; steps 6-7 (claude, npx) are skipped.
-export function sync({ project, factory = FACTORY_ROOT, platform = process.platform, hook = false, notes }) {
+// global (BOOT-021, explicit only): project becomes the user OpenCode config dir; only the owned-files step
+// runs, with its own manifest at the dir root. Same MODIFIED/orphan/atomic rules; never by a hook (parseArgs).
+export function sync({ project, factory = FACTORY_ROOT, platform = process.platform, hook = false, global = false, home = os.homedir(), env = process.env, notes }) {
+  if (global) {
+    project = globalDir(home, env);
+    // A bad OPENCODE_CONFIG_DIR/XDG_CONFIG_HOME must not turn HOME or a root into the "global dir".
+    const t = path.resolve(project), h = path.resolve(home);
+    if (!path.isAbsolute(project) || t === path.parse(t).root || t === h || h.startsWith(t + path.sep)) {
+      console.error(`factory-init: refusing --sync --global into ${project} (must be an absolute dir, not HOME, a filesystem root or an ancestor of HOME; check OPENCODE_CONFIG_DIR/XDG_CONFIG_HOME); nothing written`);
+      return 2;
+    }
+    console.log(`target: ${t}`);
+    fs.mkdirSync(project, { recursive: true });
+  }
   const realProj = fs.realpathSync(project);
   const realFac = fs.realpathSync(factory);
-  if (realProj === realFac) { console.error('factory-init: refusing to --sync the factory into itself'); return 2; }
+  const under = (r, root) => r === root || r.startsWith(root + path.sep);
+  if (global ? under(realProj, realFac) : realProj === realFac) { console.error(`factory-init: refusing to --sync the factory into itself (${realProj})`); return 2; }
+  const where = global ? 'the OpenCode global dir' : 'the project';
+  const manifestRel = global ? GLOBAL_MANIFEST : MANIFEST;
+  const getPlan = () => (global ? globalPlan(factory) : plan(factory));
   // An empty plan (wrong/partial factory) would turn every owned file into an orphan and delete it.
-  if (!Object.keys(plan(factory)).length) {
+  if (!Object.keys(getPlan()).length) {
     console.error(`factory-init: ${factory} ships no owned files (wrong or incomplete factory?); refusing to --sync, nothing written or deleted`);
     return 1;
   }
@@ -526,7 +641,6 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
   const lstat = (p) => fs.lstatSync(p, { throwIfNoEntry: false });
   // Nearest existing ancestor must resolve inside the project: a symlinked .opencode/ (old global
   // wiring) must not make us write into ~/.config/opencode or the factory.
-  const under = (r, root) => r === root || r.startsWith(root + path.sep);
   const inside = (p) => {
     while (!fs.existsSync(p)) p = path.dirname(p);
     const r = fs.realpathSync(p);
@@ -536,41 +650,45 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
   // Atomic: temp file + rename, so an interrupted run never leaves a half-written file.
   const put = (rel, buf) => {
     const dst = abs(rel);
-    if (!inside(path.dirname(dst))) throw new Error(`${rel} resolves outside the project`);
+    if (!inside(path.dirname(dst))) throw new Error(`${rel} resolves outside ${where}`);
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     const tmp = `${dst}.factory-tmp-${process.pid}`;
     fs.writeFileSync(tmp, buf);
     try { fs.renameSync(tmp, dst); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
     written++;
   };
-  const self = selfCmd(`--sync ${q(project)}`);
+  const self = selfCmd(global ? '--sync --global' : `--sync ${q(project)}`);
   const facPin = codegraphPin(factory);
 
   const owned = () => {
     const items = [];
-    const old = readManifest(project) ?? { files: {} };
+    const old = readManifest(project, manifestRel) ?? { files: {} };
     const files = {};
-    const plans = plan(factory);
+    const plans = getPlan();
     // Pre-warm is explicit-sync only, so the manifest keeps the pin the last successful pre-warm recorded
     // (codegraph step below); hook mode warns every session until one runs, even after it updated opencode.json.
     const prewarmedPin = old.prewarmedPin;
     if (hook && facPin && old.prewarmedPin !== facPin) items.push({ level: 'warn', line: `CODEGRAPH_PIN ${old.prewarmedPin ?? 'none'} -> ${facPin}: run ${self}`, fix: self });
     for (const [rel, src] of Object.entries(plans)) {
       const dst = abs(rel), had = old.files[rel];
-      const buf = fs.readFileSync(src), want = sha256(buf);
+      const buf = renderOwned(rel, fs.readFileSync(src), global ? 'global' : 'project', project), want = sha256(buf);
       const st = lstat(dst);
       const keep = () => { if (had) files[rel] = had; };
+      // Checked before the hash shortcut: a file reached through a symlinked dir (old global wiring) is not ours.
+      if (!inside(path.dirname(dst))) { items.push({ level: 'fail', line: `ERROR ${rel}: resolves outside ${where} (symlinked dir? see --check)` }); keep(); continue; }
       if (st && !st.isFile()) { items.push({ level: 'fail', line: `MISSING ${rel} (not a file, left as is)`, fix: [`move ${q(dst)} out of the way`, self] }); keep(); continue; }
       const cur = st && sha256(fs.readFileSync(dst));
       if (cur === want) { files[rel] = want; continue; }
+      // Global dir: a file never placed by us (their own opencode.json, agents) is the user's config, not drift.
+      if (st && global && had === undefined) { items.push({ level: 'warn', line: `USER_FILE ${rel} (yours, skipped)` }); continue; }
       if (st && cur !== had) { items.push({ level: 'fail', line: `MODIFIED ${rel} (not overwritten)`, fix: [bakFix(dst), self] }); keep(); continue; }
       try { put(rel, buf); files[rel] = want; } catch (e) { items.push({ level: 'fail', line: `ERROR ${rel}: ${e.message}` }); keep(); }
     }
     // Orphans: owned before, no longer shipped. Remove only if unmodified; the manifest is project data, so
-    // only paths under .opencode/ without '..' are ever touched.
+    // only paths under .opencode/ (global: under the dir) without '..' are ever touched.
     for (const [rel, had] of Object.entries(old.files)) {
       if (rel in plans) continue;
-      if (!rel.startsWith('.opencode/') || rel.includes('\\') || rel.split('/').includes('..') || !inside(path.dirname(abs(rel)))) {
+      if (!rel.startsWith(global ? '' : '.opencode/') || path.isAbsolute(rel) || /^[a-zA-Z]:/.test(rel) || rel.includes('\\') || rel.split('/').includes('..') || !inside(path.dirname(abs(rel)))) {
         items.push({ level: 'warn', line: `ORPHAN ${rel} (invalid manifest path, ignored)` }); continue;
       }
       const dst = abs(rel), st = lstat(dst);
@@ -586,8 +704,8 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
     }
     const next = manifestText(factorySha(factory), prewarmedPin, files);
     let prev = null;
-    try { prev = fs.readFileSync(abs(MANIFEST), 'utf8'); } catch { /* first sync */ }
-    if (prev !== next) put(MANIFEST, next);
+    try { prev = fs.readFileSync(abs(manifestRel), 'utf8'); } catch { /* first sync */ }
+    if (prev !== next) put(manifestRel, next);
     items.push({ level: 'ok', line: `OK ${Object.keys(files).length} owned files` });
     return items;
   };
@@ -687,9 +805,9 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
     return items;
   };
 
-  const sections = [['opencode', owned], ['user files', userFiles]];
+  const sections = global ? [['opencode global', owned]] : [['opencode', owned], ['user files', userFiles]];
   // ADR-0005 safeguard 4: hook mode never runs claude, npx or writes .claude/settings.json.
-  if (!hook) sections.push(['claude', claude], ['codegraph', codegraph]);
+  if (!hook && !global) sections.push(['claude', claude], ['codegraph', codegraph]);
   const { failed, warned } = report(sections, notes);
   if (written || removed) notes?.unshift(`${written} written, ${removed} removed`);
   console.log(`sync: ${written} written, ${removed} removed, ${failed} failed, ${warned} warnings`);

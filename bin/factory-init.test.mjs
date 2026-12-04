@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import {
   parseArgs, sha256, hashMatches, readManifest, plan, factorySha, parseVersion, cmpVersion, checkTools, checkManifest, checkSkills, checkVendored, q, MANIFEST,
   GITIGNORE_LINES, CODEGRAPH_PIN, checkClaude, checkCodegraph, installTools, which, manifestText, exec, mcpProbe, globalRtkHook,
+  checkGlobal, globalDir, globalPlan, GLOBAL_MANIFEST, renderOwned,
 } from './factory-init.mjs';
 import http from 'node:http';
 
@@ -55,7 +56,7 @@ function fixture() {
   const good = (body) => ({ source: 'x/y', sourceType: 'github', skillPath: 'skills/s/SKILL.md', computedHash: sha256(Buffer.from(body)) });
   skill(oc, 's-ok', 'ok\n');
   skill(oc, 's-drift', 'edited\n');
-  skill(oc, 's-shadow', 'shadow edited\n'); // first root wins, even if a later root matches
+  skill(oc, 's-shadow', 'shadow edited\n'); // stale user copy: the factory copy is verified, user copy warns
   skill(path.join(fac, '.opencode', 'skills'), 's-shadow', 'shadow\n');
   skill(path.join(fac, '.opencode', 'skills'), 's-fac', 'fac\n');
   skill(path.join(home, '.claude', 'plugins', 'marketplaces', 'm1', 'skills'), 's-mkt', 'mkt\n');
@@ -76,7 +77,8 @@ function fixture() {
   }
   write(path.join(prj, MANIFEST), JSON.stringify({ factorySha: factorySha(fac), files }));
   const stub = stubBin(root);
-  const env = { ...process.env, HOME: home, USERPROFILE: home, OPENCODE_SKILLS_DIR: oc, [PATH_KEY]: `${stub.bin}${path.delimiter}${process.env[PATH_KEY]}` };
+  // XDG_CONFIG_HOME/OPENCODE_CONFIG_DIR pinned into the fake HOME: --check/--sync --global must never see the real ones.
+  const env = { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, '.config'), OPENCODE_CONFIG_DIR: '', OPENCODE_SKILLS_DIR: oc, [PATH_KEY]: `${stub.bin}${path.delimiter}${process.env[PATH_KEY]}` };
   return { root, fac, prj, home, oc, env, stub, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
@@ -105,14 +107,19 @@ const section = (stdout, name) => {
 const statusLines = (lines) => lines.filter((l) => /^(OK|SKIP|MISSING|DRIFT) /.test(l) || l.startsWith('summary:'));
 
 test('parseArgs', () => {
-  assert.deepEqual(parseArgs(['--check']), { mode: '--check', project: path.resolve('.'), hook: false, force: false, error: null });
+  assert.deepEqual(parseArgs(['--check']), { mode: '--check', project: path.resolve('.'), hook: false, force: false, global: false, error: null });
   assert.equal(parseArgs(['--check', 'p']).project, path.resolve('p'));
   assert.equal(parseArgs(['p', '--check']).project, path.resolve('p'));
   assert.equal(parseArgs(['--help']).mode, '--help');
   assert.equal(parseArgs(['-h', '--bogus']).mode, '--help');
   assert.match(parseArgs([]).error, /missing mode/);
   assert.match(parseArgs(['p']).error, /missing mode/);
-  for (const f of ['--global', '--bogus']) assert.match(parseArgs(['--check', f]).error, /unknown option/);
+  assert.match(parseArgs(['--check', '--bogus']).error, /unknown option/);
+  assert.equal(parseArgs(['--sync', '--global']).global, true);
+  assert.equal(parseArgs(['--sync', '--global']).error, null);
+  for (const m of ['--check', '--install-tools']) assert.match(parseArgs([m, '--global']).error, /--global is only valid with --sync/);
+  assert.match(parseArgs(['--sync', '--global', '--hook']).error, /never run by a hook/);
+  assert.match(parseArgs(['--sync', '--global', 'p']).error, /takes no project/);
   assert.equal(parseArgs(['--install-tools']).mode, '--install-tools');
   assert.match(parseArgs(['--install-tools', '--hook']).error, /--hook is only valid with --sync/);
   assert.equal(parseArgs(['--hook', '--sync']).hook, true);
@@ -187,7 +194,7 @@ test('CLI usage errors exit 2', () => {
 test('CLI usage errors with --hook: one stderr line, exit 0', () => {
   const f = fixture();
   try {
-    for (const args of [['--hook', f.prj], ['--check', '--hook'], ['--install-tools', '--hook'], ['--sync', '--hook', '--bogus'], ['--sync', '--hook', 'a', 'b']]) {
+    for (const args of [['--hook', f.prj], ['--check', '--hook'], ['--install-tools', '--hook'], ['--sync', '--hook', '--bogus'], ['--sync', '--hook', 'a', 'b'], ['--sync', '--global', '--hook'], ['--hook', '--global', '--sync']]) {
       const r = run(f, args);
       assert.equal(r.status, 0, args.join(' '));
       assert.equal(r.stdout, '', args.join(' '));
@@ -251,9 +258,16 @@ test('parity with python bin/skills-verify', { skip: !py && 'python3 not found' 
     const p = spawnSync(py, [path.join(f.fac, 'bin', 'skills-verify')], { encoding: 'utf8', env: f.env });
     const n = run(f, ['--check', f.prj]);
     const pyLines = statusLines(p.stdout.split('\n'));
-    assert.deepEqual(statusLines(section(n.stdout, 'skills')), pyLines);
+    const nLines = statusLines(section(n.stdout, 'skills'));
+    // Intended divergence (BOOT-019): legacy Python checks the stale user copy first (DRIFT); node verifies the
+    // factory copy (OK) and warns about the user copy. Summary counts differ by that one skill.
+    const same = (ls) => ls.filter((l) => !/ s-shadow\b|^summary:/.test(l));
+    assert.deepEqual(same(nLines), same(pyLines));
+    assert.ok(pyLines.some((l) => l.startsWith('DRIFT s-shadow')));
+    assert.ok(nLines.includes('OK s-shadow'));
+    assert.match(n.stdout, /WARN STALE_GLOBAL_SKILL s-shadow at .*oc-skills/);
     // The fixture covers every status and root.
-    for (const s of ['OK s-ok', 'OK s-fac', 'OK s-mkt', 'OK s-sync', 'SKIP s-skip', 'MISSING s-missing', 'MISSING s-hidden', 'DRIFT s-drift', 'DRIFT s-shadow']) {
+    for (const s of ['OK s-ok', 'OK s-fac', 'OK s-mkt', 'OK s-sync', 'SKIP s-skip', 'MISSING s-missing', 'MISSING s-hidden', 'DRIFT s-drift']) {
       assert.ok(pyLines.some((l) => l.startsWith(s)), s);
     }
     assert.equal(p.status, 1);
@@ -264,7 +278,10 @@ test('parity with python bin/skills-verify', { skip: !py && 'python3 not found' 
 test('parity on the real factory lock and this machine', { skip: !py && 'python3 not found' }, () => {
   const p = spawnSync(py, [path.join(BIN, 'skills-verify')], { encoding: 'utf8' });
   const n = spawnSync(process.execPath, [path.join(BIN, 'factory-init.mjs'), '--check', os.tmpdir()], { encoding: 'utf8' });
-  assert.deepEqual(statusLines(section(n.stdout, 'skills')), statusLines(p.stdout.split('\n')));
+  // Skills shipped in the factory are verified factory-first by node only (BOOT-019); compare the rest.
+  const shipped = new Set(fs.readdirSync(path.join(BIN, '..', '.opencode', 'skills')));
+  const rest = (ls) => ls.filter((l) => !l.startsWith('summary:') && !shipped.has(l.split(' ')[1]));
+  assert.deepEqual(rest(statusLines(section(n.stdout, 'skills'))), rest(statusLines(p.stdout.split('\n'))));
 });
 
 test('q: POSIX single quotes, win32 double quotes', () => {
@@ -1230,4 +1247,255 @@ test('--install-tools is never reachable from hook mode (source grep)', () => {
   const body = (name) => { const i = src.indexOf(`export function ${name}(`); return src.slice(i, src.indexOf('\n}\n', i)); };
   for (const fn of ['hookSync', 'sync']) assert.doesNotMatch(body(fn), /installTools|fetch\(|--install-tools/, fn);
   assert.doesNotMatch(body('hookSync'), /MODES/);
+});
+
+// BOOT-021 AC-2: --global is explicit only; hook mode never passes or sets it (parseArgs rejects --hook --global).
+test('--global is never reachable from hook mode (source grep)', () => {
+  const src = fs.readFileSync(path.join(BIN, 'factory-init.mjs'), 'utf8');
+  const body = (name) => { const i = src.indexOf(`export function ${name}(`); return src.slice(i, src.indexOf('\n}\n', i)); };
+  assert.doesNotMatch(body('hookSync'), /global/i);
+  assert.match(body('hookSync'), /sync\(\{ \.\.\.opts, hook: true, notes \}\)/);
+  assert.match(body('parseArgs'), /if \(out\.global && out\.hook\) return/);
+});
+
+const globalEnv = (f, extra = {}) => ({ ...f.env, ...extra });
+const runG = (f, args, env = f.env) => spawnSync(process.execPath, [path.join(f.fac, 'bin', 'factory-init.mjs'), ...args], { encoding: 'utf8', env });
+
+// BOOT-019 add-on: factory-shipped skills verify the factory copy; a stale user-scope copy only warns.
+test('checkSkills: factory copy first, STALE_GLOBAL_SKILL warns for a differing user copy (fake HOME)', () => {
+  const f = fixture();
+  try {
+    const env = { OPENCODE_SKILLS_DIR: f.oc };
+    const get = () => checkSkills(f.fac, f.home, env);
+    const stale = get().filter((i) => i.line.startsWith('STALE_GLOBAL_SKILL'));
+    assert.deepEqual(stale.map((i) => [i.level, i.line.split(' ')[1]]), [['warn', 's-shadow']]);
+    assert.match(stale[0].fix, process.platform === 'win32' ? /^rmdir \/s \/q / : /^rm -r /);
+    assert.ok(get().some((i) => i.line === 'OK s-shadow'));
+    // User copy equal to the pin: no warning. Factory copy drifted: DRIFT on the factory path.
+    write(path.join(f.oc, 's-shadow', 'SKILL.md'), 'shadow\n');
+    assert.ok(!get().some((i) => i.line.startsWith('STALE_GLOBAL_SKILL')));
+    write(path.join(f.fac, '.opencode', 'skills', 's-shadow', 'SKILL.md'), 'bad\n');
+    const d = get().find((i) => i.line.startsWith('DRIFT s-shadow'));
+    assert.match(d.fix, /git -C .* checkout -- \.opencode\/skills\/s-shadow\/SKILL\.md/);
+    // Not shipped by the factory: user dir still first (s-drift unchanged).
+    assert.ok(get().some((i) => i.line.startsWith('DRIFT s-drift')));
+    // No OPENCODE_SKILLS_DIR: user skills live under the global dir (OPENCODE_CONFIG_DIR honoured).
+    write(path.join(f.fac, '.opencode', 'skills', 's-shadow', 'SKILL.md'), 'shadow\n');
+    const cfg = path.join(f.root, 'cfg');
+    const env2 = { OPENCODE_CONFIG_DIR: cfg };
+    write(path.join(cfg, 'skills', 's-shadow', 'SKILL.md'), 'old\n');
+    const stale2 = () => checkSkills(f.fac, f.home, env2).find((i) => i.line.startsWith('STALE_GLOBAL_SKILL'));
+    assert.ok(stale2().line.includes(path.join(cfg, 'skills', 's-shadow', 'SKILL.md')));
+    assert.match(stale2().fix, process.platform === 'win32' ? /^rmdir \/s \/q / : /^rm -r /, 'not ours: delete');
+    write(path.join(cfg, GLOBAL_MANIFEST), JSON.stringify({ factorySha: 'nogit', files: { 'skills/s-shadow/SKILL.md': sha256('shadow\n') } }));
+    assert.match(stale2().fix, /--sync --global$/, 'placed by --sync --global: re-sync');
+  } finally { f.cleanup(); }
+});
+
+// BOOT-019: every duplicate-global-wiring detector against a fake HOME; warnings only.
+test('checkGlobal: each duplicate global wiring detector (fake HOME)', () => {
+  const f = syncFixture();
+  try {
+    const home = f.home, env = { XDG_CONFIG_HOME: path.join(home, '.config') };
+    const oc = path.join(home, '.config', 'opencode');
+    const lines = () => checkGlobal(f.fac, f.prj, home, env);
+    assert.deepEqual(lines().map((i) => i.line), ['OK no duplicate global wiring']);
+    assert.equal(globalDir(home, {}), path.join(home, '.config', 'opencode'));
+    assert.equal(globalDir(home, { OPENCODE_CONFIG_DIR: '/x', XDG_CONFIG_HOME: '/y' }), '/x');
+    // Legacy symlinks (factory-init.legacy.sh) and a copied dir overlapping factory names.
+    let linked = true;
+    fs.mkdirSync(oc, { recursive: true });
+    try { fs.symlinkSync(path.join(f.fac, 'agents'), path.join(oc, 'agents'), 'junction'); } catch (e) { if (!(process.platform === 'win32' && e.code === 'EPERM')) throw e; linked = false; }
+    write(path.join(oc, 'commands', 'c.md'), 'c\n');
+    write(path.join(oc, 'commands', 'mine.md'), 'mine\n');
+    write(path.join(oc, 'plugins', 'rtk.ts'), '// rtk\n');
+    write(path.join(oc, 'opencode.json'), JSON.stringify({ mcp: { servers: { codegraph: { command: ['codegraph', 'serve'] }, jira: {} }, cg: { command: ['npx', '@colbymchenry/codegraph'] } } }));
+    write(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: {
+      'ponytail@ponytail': [{ scope: 'project', projectPath: '/p' }, { scope: 'user' }],
+      'caveman@caveman': [{ scope: 'project', projectPath: '/p' }],
+      'caveman-mode-short-answers@x': [{ scope: 'user' }],
+    } }));
+    write(path.join(home, '.claude', 'settings.json'), JSON.stringify({ enabledPlugins: { 'caveman@caveman': true, 'caveman-mode-short-answers@x': true } }));
+    write(path.join(home, '.claude.json'), JSON.stringify({ mcpServers: { codegraph: { command: 'codegraph' }, other: { command: 'x' } }, projects: { '/p': { mcpServers: { codegraph: {} } } } }));
+    const items = lines();
+    const by = (tag) => items.filter((i) => i.line.startsWith(tag));
+    assert.ok(items.every((i) => i.level === 'warn'), 'AC-3: warnings only');
+    assert.ok(items.every((i) => i.fix), 'AC-2: every item has a fix');
+    if (linked) assert.match(by('GLOBAL_OPENCODE_SYMLINK')[0].fix, process.platform === 'win32' ? /^rmdir / : /^rm /);
+    assert.equal(by('GLOBAL_OPENCODE_SYMLINK').length, linked ? 1 : 0);
+    assert.match(by('GLOBAL_OPENCODE_DIR')[0].line, /has 1 factory commands \(c\.md\)/, 'own mine.md not counted');
+    assert.equal(by('GLOBAL_RTK_PLUGIN').length, 1);
+    assert.deepEqual(by('GLOBAL_OPENCODE_CODEGRAPH').map((i) => i.fix.replace(/ from .*/, '')), ['remove mcp.servers.codegraph', 'remove mcp.cg']);
+    assert.deepEqual(by('USER_SCOPE_PLUGIN').map((i) => i.fix.replace(/ from .*/, '')), ['remove enabledPlugins["caveman@caveman"]', 'claude plugin uninstall ponytail@ponytail --scope user']);
+    assert.deepEqual(by('GLOBAL_CLAUDE_CODEGRAPH').map((i) => i.fix), ['claude mcp remove codegraph --scope user']);
+    assert.equal(by('DUPLICATE_GLOBAL_COPY').length, 0, 'no global manifest');
+    // AC-3 via CLI: duplicates alone never change the exit code.
+    // treeHash follows no symlinks: hash the real dirs only.
+    const before = [treeHash(path.join(home, '.claude')), treeHash(path.join(oc, 'commands')), treeHash(path.join(oc, 'plugins'))];
+    const c = runG(f, ['--check', f.prj]);
+    assert.match(c.stdout, /WARN USER_SCOPE_PLUGIN ponytail@ponytail/);
+    assert.match(c.stdout, /fix: claude mcp remove codegraph --scope user/);
+    assert.deepEqual([treeHash(path.join(home, '.claude')), treeHash(path.join(oc, 'commands')), treeHash(path.join(oc, 'plugins'))], before, '--check writes nothing in HOME');
+    const noGlobal = runG(f, ['--check', f.prj], { ...f.env, HOME: f.root, USERPROFILE: f.root, XDG_CONFIG_HOME: path.join(f.root, 'none') });
+    assert.equal(c.status, noGlobal.status, c.stdout);
+  } finally { f.cleanup(); }
+});
+
+// BOOT-021: --sync --global copies owned OpenCode files into the user OpenCode dir with its own manifest.
+test('--sync --global: copies + own manifest, idempotent, user files kept, orphans, --check flags duplicate', () => {
+  const f = syncFixture();
+  try {
+    const oc = path.join(f.home, '.config', 'opencode');
+    write(path.join(oc, 'opencode.json'), '{"theme":"mine"}\n'); // user's own: never overwritten
+    write(path.join(oc, 'tui.json'), 'x\n'); // not owned: never touched
+    const claudeBefore = fs.existsSync(path.join(f.home, '.claude')) ? treeHash(path.join(f.home, '.claude')) : null;
+    const r = runG(f, ['--sync', '--global']);
+    assert.equal(r.status, 0, r.stdout + r.stderr); // USER_FILE only: not a failure
+    assert.match(r.stdout, /^WARN USER_FILE opencode\.json \(yours, skipped\)\n(?!  fix:)/m, 'no .bak fix for a user file');
+    assert.doesNotMatch(r.stdout, /MODIFIED|\.bak/);
+    assert.equal(fs.readFileSync(path.join(oc, 'opencode.json'), 'utf8'), '{"theme":"mine"}\n');
+    assert.equal(fs.readFileSync(path.join(oc, 'tui.json'), 'utf8'), 'x\n');
+    const owned = globalPlan(f.fac);
+    assert.ok('agents/pm.md' in owned && 'plugins/p.js' in owned);
+    for (const [rel, src] of Object.entries(owned)) if (rel !== 'opencode.json') assert.deepEqual(fs.readFileSync(path.join(oc, ...rel.split('/'))), fs.readFileSync(src), rel);
+    const m = readManifest(oc, GLOBAL_MANIFEST);
+    assert.ok(!('opencode.json' in m.files));
+    assert.equal(m.files['agents/pm.md'], sha256('pm\n'));
+    for (const [p, st] of lsTree(oc)) { assert.ok(!st.isSymbolicLink(), p); assert.doesNotMatch(p, /factory-tmp/); }
+    // Only the OpenCode dir: no project files, no claude/npx, no ~/.claude writes.
+    assert.deepEqual(f.stub.calls(), []);
+    assert.equal(fs.existsSync(path.join(f.home, '.claude')) ? treeHash(path.join(f.home, '.claude')) : null, claudeBefore);
+    // AC-3: idempotent (after the user moves their file away).
+    fs.renameSync(path.join(oc, 'opencode.json'), path.join(oc, 'opencode.json.bak'));
+    assert.equal(runG(f, ['--sync', '--global']).status, 0);
+    const before = treeHash(oc);
+    const r2 = runG(f, ['--sync', '--global']);
+    assert.equal(r2.status, 0, r2.stdout);
+    assert.deepEqual(counts(r2.stdout), [0, 0], r2.stdout);
+    assert.equal(treeHash(oc), before);
+    // Orphan: unmodified one removed, edited one kept.
+    fs.rmSync(path.join(f.fac, 'commands', 'c.md'));
+    fs.rmSync(path.join(f.fac, '.opencode', 'plugins', 'p.js'));
+    fs.appendFileSync(path.join(oc, 'plugins', 'p.js'), '// edited\n');
+    const r3 = runG(f, ['--sync', '--global']);
+    assert.equal(r3.status, 0, r3.stdout);
+    assert.ok(!fs.existsSync(path.join(oc, 'commands')));
+    assert.ok(fs.existsSync(path.join(oc, 'plugins', 'p.js')));
+    assert.match(r3.stdout, /ORPHAN plugins\/p\.js \(modified, not removed\)/);
+    // AC-4: --check on a synced project flags the global copies; exit code unchanged.
+    const c = runG(f, ['--check', f.prj]);
+    assert.match(c.stdout, /WARN DUPLICATE_GLOBAL_COPY /);
+    assert.doesNotMatch(c.stdout, /GLOBAL_OPENCODE_DIR|GLOBAL_OPENCODE_CODEGRAPH/, 'own copies are not legacy wiring');
+  } finally { f.cleanup(); }
+});
+
+test('--sync --global: OPENCODE_CONFIG_DIR wins; legacy symlinked agents dir is never written through', () => {
+  const f = syncFixture();
+  try {
+    const dir = path.join(f.root, 'custom-oc');
+    const env = globalEnv(f, { OPENCODE_CONFIG_DIR: dir });
+    const r = runG(f, ['--sync', '--global'], env);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.ok(readManifest(dir, GLOBAL_MANIFEST));
+    assert.ok(!fs.existsSync(path.join(f.home, '.config', 'opencode')));
+    // Old wiring: agents -> factory/agents. Files there match, but must not be adopted nor written.
+    const oc = path.join(f.home, '.config', 'opencode');
+    fs.mkdirSync(oc, { recursive: true });
+    try { fs.symlinkSync(path.join(f.fac, 'agents'), path.join(oc, 'agents'), 'junction'); } catch (e) {
+      if (process.platform === 'win32' && e.code === 'EPERM') return;
+      throw e;
+    }
+    const facBefore = treeHash(f.fac);
+    const r2 = runG(f, ['--sync', '--global']);
+    assert.equal(r2.status, 1, r2.stdout);
+    assert.match(r2.stdout, /ERROR agents\/pm\.md: resolves outside the OpenCode global dir/);
+    assert.ok(!('agents/pm.md' in readManifest(oc, GLOBAL_MANIFEST).files));
+    assert.equal(treeHash(f.fac), facBefore);
+    // Global dir inside the factory: refused.
+    assert.equal(runG(f, ['--sync', '--global'], globalEnv(f, { OPENCODE_CONFIG_DIR: path.join(f.fac, '.opencode') })).status, 2);
+  } finally { f.cleanup(); }
+});
+
+test('--sync --global: a user file anywhere in the global dir is USER_FILE (warn, no fix), exit 0; project mode keeps MODIFIED', () => {
+  const f = syncFixture();
+  try {
+    const oc = path.join(f.home, '.config', 'opencode');
+    write(path.join(oc, 'agents', 'pm.md'), 'my own pm\n');
+    const r = runG(f, ['--sync', '--global']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^WARN USER_FILE agents\/pm\.md \(yours, skipped\)$/m);
+    assert.equal(fs.readFileSync(path.join(oc, 'agents', 'pm.md'), 'utf8'), 'my own pm\n');
+    assert.ok(!('agents/pm.md' in readManifest(oc, GLOBAL_MANIFEST).files));
+    // Once ours (in the manifest), an edit is MODIFIED with the .bak fix, as in project mode.
+    fs.rmSync(path.join(oc, 'agents', 'pm.md'));
+    assert.equal(runG(f, ['--sync', '--global']).status, 0);
+    write(path.join(oc, 'agents', 'pm.md'), 'edited\n');
+    const r2 = runG(f, ['--sync', '--global']);
+    assert.equal(r2.status, 1);
+    assert.match(r2.stdout, /MODIFIED agents\/pm\.md \(not overwritten\)\n  fix: node -e/);
+    // Project mode: an unlisted pre-existing file is still MODIFIED.
+    write(path.join(f.p2, '.opencode', 'agents', 'pm.md'), 'mine\n');
+    const r3 = run(f, ['--sync', f.p2]);
+    assert.equal(r3.status, 1);
+    assert.match(r3.stdout, /MODIFIED \.opencode\/agents\/pm\.md/);
+    assert.doesNotMatch(r3.stdout, /USER_FILE/);
+  } finally { f.cleanup(); }
+});
+
+test('--sync --global: refuses a relative, HOME, root or HOME-ancestor target (exit 2, nothing written); prints target', () => {
+  const f = syncFixture();
+  try {
+    const homeBefore = treeHash(f.home), rootBefore = fs.readdirSync(f.root).sort();
+    const bad = [['OPENCODE_CONFIG_DIR', 'rel-oc'], ['OPENCODE_CONFIG_DIR', f.home], ['OPENCODE_CONFIG_DIR', path.parse(f.root).root],
+      ['OPENCODE_CONFIG_DIR', f.root], ['XDG_CONFIG_HOME', 'rel-xdg']];
+    for (const [k, v] of bad) {
+      const r = spawnSync(process.execPath, [path.join(f.fac, 'bin', 'factory-init.mjs'), '--sync', '--global'], { encoding: 'utf8', cwd: f.root, env: globalEnv(f, { [k]: v }) });
+      assert.equal(r.status, 2, `${k}=${v}: ${r.stdout}${r.stderr}`);
+      assert.match(r.stderr, /refusing --sync --global into .*nothing written/);
+      assert.equal(r.stdout, '');
+    }
+    assert.equal(treeHash(f.home), homeBefore);
+    assert.deepEqual(fs.readdirSync(f.root).sort(), rootBefore, 'no relative dir created');
+    const dir = path.join(f.root, 'ok-oc');
+    const ok = runG(f, ['--sync', '--global'], globalEnv(f, { OPENCODE_CONFIG_DIR: dir }));
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    assert.ok(ok.stdout.startsWith(`target: ${dir}\n`), ok.stdout);
+  } finally { f.cleanup(); }
+});
+
+test('--sync --global: opencode.json instructions point at the global copies; idempotent; project mode byte copy', () => {
+  const f = syncFixture();
+  try {
+    const inst = '.opencode/plugins/caveman/rules/caveman-activate.md';
+    const src = `${JSON.stringify({ autoupdate: false, instructions: [inst, 'docs/other.md'] }, null, 2)}\n`;
+    write(path.join(f.fac, 'opencode.json'), src);
+    write(path.join(f.fac, ...inst.split('/')), 'activate\n');
+    const dir = path.join(f.root, 'g-oc');
+    const env = globalEnv(f, { OPENCODE_CONFIG_DIR: dir });
+    const r = runG(f, ['--sync', '--global'], env);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const out = fs.readFileSync(path.join(dir, 'opencode.json'));
+    const abs = path.join(dir, 'plugins', 'caveman', 'rules', 'caveman-activate.md');
+    const j = JSON.parse(out);
+    assert.deepEqual(j.instructions, [abs.split(path.sep).join('/'), 'docs/other.md']);
+    assert.equal(j.autoupdate, false);
+    assert.ok(fs.existsSync(abs), 'rewritten path is the copied file');
+    assert.equal(readManifest(dir, GLOBAL_MANIFEST).files['opencode.json'], sha256(out), 'manifest holds the written bytes');
+    // Same transform on the compare side: no STALE rewrite, no MODIFIED.
+    const r2 = runG(f, ['--sync', '--global'], env);
+    assert.equal(r2.status, 0, r2.stdout);
+    assert.deepEqual(counts(r2.stdout), [0, 0], r2.stdout);
+    // Factory change: rewritten again (stale), not reported MODIFIED.
+    write(path.join(f.fac, 'opencode.json'), src.replace('false', 'true'));
+    const r3 = runG(f, ['--sync', '--global'], env);
+    assert.equal(r3.status, 0, r3.stdout);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'opencode.json'))).autoupdate, true);
+    // Project mode: byte copy, --check clean.
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    assert.equal(fs.readFileSync(path.join(f.p2, '.opencode', 'opencode.json'), 'utf8'), src.replace('false', 'true'));
+    assert.ok(!checkManifest(f.fac, f.p2).some((i) => i.level === 'fail'));
+    const b = Buffer.from(src);
+    assert.equal(renderOwned('.opencode/opencode.json', b, 'project', f.p2), b);
+    assert.equal(renderOwned('agents/pm.md', b, 'global', dir), b);
+  } finally { f.cleanup(); }
 });
