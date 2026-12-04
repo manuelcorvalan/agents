@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   parseArgs, sha256, hashMatches, readManifest, plan, factorySha, parseVersion, cmpVersion, checkTools, checkManifest, checkSkills, q, MANIFEST,
+  GITIGNORE_LINES,
 } from './factory-init.mjs';
 
 const BIN = path.dirname(fileURLToPath(import.meta.url));
@@ -90,7 +91,7 @@ test('parseArgs', () => {
   assert.equal(parseArgs(['-h', '--bogus']).mode, '--help');
   assert.match(parseArgs([]).error, /missing mode/);
   assert.match(parseArgs(['p']).error, /missing mode/);
-  for (const f of ['--sync', '--hook', '--install-tools', '--global', '--bogus']) assert.match(parseArgs(['--check', f]).error, /unknown option/);
+  for (const f of ['--hook', '--install-tools', '--global', '--bogus']) assert.match(parseArgs(['--check', f]).error, /unknown option/);
   assert.match(parseArgs(['--check', '--check']).error, /only one mode/);
   assert.match(parseArgs(['--check', 'a', 'b']).error, /unexpected argument/);
 });
@@ -146,7 +147,7 @@ test('readManifest', () => {
 test('CLI usage errors exit 2', () => {
   const f = fixture();
   try {
-    for (const args of [[], ['--sync', f.prj], ['--check', '--hook'], ['--install-tools'], ['--check', path.join(f.root, 'nope')]]) {
+    for (const args of [[], ['--sync', '--hook', f.prj], ['--check', '--hook'], ['--install-tools'], ['--check', path.join(f.root, 'nope')]]) {
       const r = run(f, args);
       assert.equal(r.status, 2, args.join(' '));
       assert.match(r.stderr, /factory-init:/);
@@ -314,4 +315,276 @@ test('CLI launched through a symlinked dir and file still runs', () => {
       assert.match(r.stderr, /unknown option: --bogus/);
     }
   } finally { f.cleanup(); }
+});
+
+// ---------------------------------------------------------------------------
+// --sync (BOOT-003)
+// ---------------------------------------------------------------------------
+// Factory with every --sync input, a fresh project, and a skills lock that --check passes.
+function syncFixture() {
+  const f = fixture();
+  write(path.join(f.fac, '.opencode', 'plugins', 'p.js'), 'export default {}\n');
+  write(path.join(f.fac, '.opencode', 'skills', 's-fac', 'references', 'r.md'), 'ref\n');
+  write(path.join(f.fac, '.env.example'), 'KEY=example\n');
+  write(path.join(f.fac, 'templates', 'prd.md'), 'prd\n');
+  write(path.join(f.fac, 'templates', 'envrc'), 'dotenv_if_exists\n');
+  const lockPath = path.join(f.fac, 'agents', 'skills-lock.json');
+  const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  for (const k of ['s-drift', 's-shadow', 's-hidden', 's-missing']) delete lock.skills[k];
+  fs.writeFileSync(lockPath, JSON.stringify(lock));
+  f.p2 = path.join(f.root, 'p2');
+  fs.mkdirSync(f.p2);
+  return f;
+}
+
+function lsTree(dir) {
+  const out = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      out.push([p, fs.lstatSync(p)]);
+      if (e.isDirectory()) walk(p);
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+const counts = (stdout) => stdout.match(/^sync: (\d+) written, (\d+) removed/m)?.slice(1).map(Number);
+
+test('--sync: fresh project gets copies, manifest, user files; second run writes 0; --check exits 0', () => {
+  const f = syncFixture();
+  try {
+    const homeBefore = treeHash(f.home);
+    const facBefore = treeHash(f.fac);
+    const r = run(f, ['--sync', f.p2]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const owned = plan(f.fac);
+    assert.ok('.opencode/plugins/p.js' in owned && '.opencode/skills/s-fac/references/r.md' in owned);
+    for (const [rel, src] of Object.entries(owned)) assert.deepEqual(fs.readFileSync(path.join(f.p2, ...rel.split('/'))), fs.readFileSync(src), rel);
+    // AC-2: manifest lists every owned path with its sha256; non-git factory -> 'nogit'.
+    const m = readManifest(f.p2);
+    assert.equal(m.factorySha, 'nogit');
+    assert.deepEqual(Object.keys(m.files), Object.keys(owned));
+    for (const [rel, src] of Object.entries(owned)) assert.equal(m.files[rel], sha256(fs.readFileSync(src)));
+    // AC-3: user files created.
+    assert.equal(fs.readFileSync(path.join(f.p2, '.env'), 'utf8'), 'KEY=example\n');
+    assert.equal(fs.readFileSync(path.join(f.p2, 'templates', 'prd.md'), 'utf8'), 'prd\n');
+    assert.ok(!fs.existsSync(path.join(f.p2, 'templates', 'envrc')));
+    assert.equal(fs.existsSync(path.join(f.p2, '.envrc')), process.platform !== 'win32');
+    // AC-6: no symlinks; no temp files left behind.
+    for (const [p, st] of lsTree(f.root)) {
+      assert.ok(!st.isSymbolicLink(), `symlink ${p}`);
+      assert.doesNotMatch(p, /factory-tmp/);
+    }
+    // AC-7: nothing outside the project (fake HOME and factory untouched, no ~/.config/opencode).
+    assert.equal(treeHash(f.home), homeBefore);
+    assert.equal(treeHash(f.fac), facBefore);
+    assert.ok(!fs.existsSync(path.join(f.home, '.config', 'opencode')));
+    // AC-8 + AC-4: second run writes nothing, .gitignore lines appear once.
+    const [w1] = counts(r.stdout);
+    assert.ok(w1 > 0);
+    const before = treeHash(f.p2);
+    const r2 = run(f, ['--sync', f.p2]);
+    assert.equal(r2.status, 0, r2.stdout);
+    assert.deepEqual(counts(r2.stdout), [0, 0], r2.stdout);
+    assert.equal(treeHash(f.p2), before);
+    const gi = fs.readFileSync(path.join(f.p2, '.gitignore'), 'utf8').split('\n');
+    for (const l of GITIGNORE_LINES) assert.equal(gi.filter((x) => x === l).length, 1, l);
+    // AC-10
+    const c = run(f, ['--check', f.p2]);
+    assert.equal(c.status, 0, c.stdout);
+  } finally { f.cleanup(); }
+});
+
+test('--sync: pre-existing user files are never rewritten', () => {
+  const f = syncFixture();
+  try {
+    const env = Buffer.from('SECRET=mine\r\nno newline');
+    write(path.join(f.p2, '.env'), env);
+    write(path.join(f.p2, 'templates', 'own.md'), 'own\n');
+    write(path.join(f.p2, '.envrc'), 'use nix\n');
+    write(path.join(f.p2, '.gitignore'), 'node_modules/\r\n/.env');
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    assert.deepEqual(fs.readFileSync(path.join(f.p2, '.env')), env);
+    assert.deepEqual(fs.readdirSync(path.join(f.p2, 'templates')), ['own.md']);
+    assert.equal(fs.readFileSync(path.join(f.p2, '.envrc'), 'utf8'), 'use nix\n');
+    const gi = fs.readFileSync(path.join(f.p2, '.gitignore'), 'utf8');
+    assert.ok(gi.startsWith('node_modules/\r\n/.env\r\n'), JSON.stringify(gi));
+    assert.equal(gi.split('\r\n').filter((l) => l === '/.env').length, 1);
+    assert.doesNotMatch(gi.replaceAll('\r\n', ''), /\n/); // user's CRLF kept
+  } finally { f.cleanup(); }
+});
+
+test('--sync: MODIFIED and unowned files are kept, stale owned updated, orphans handled', () => {
+  const f = syncFixture();
+  try {
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    const mp = path.join(f.p2, MANIFEST);
+    const m = JSON.parse(fs.readFileSync(mp, 'utf8'));
+    m.files['.opencode/agents/gone.md'] = sha256('gone\n');
+    m.files['.opencode/agents/edited-gone.md'] = sha256('gone\n');
+    m.files['.opencode/agents/sub/old.md'] = sha256('old\n');
+    m.files['../outside.md'] = sha256('x\n');
+    fs.writeFileSync(mp, JSON.stringify(m));
+    write(path.join(f.p2, '.opencode', 'agents', 'gone.md'), 'gone\n');
+    write(path.join(f.p2, '.opencode', 'agents', 'edited-gone.md'), 'user edit\n');
+    write(path.join(f.p2, '.opencode', 'agents', 'sub', 'old.md'), 'old\n');
+    write(path.join(f.root, 'outside.md'), 'x\n');
+    write(path.join(f.p2, '.opencode', 'agents', 'pm.md'), 'user edit\n'); // owned, modified
+    write(path.join(f.fac, 'commands', 'c.md'), 'c v2\n'); // owned, stale
+    write(path.join(f.fac, 'agents', 'new.md'), 'new\n'); // new owned path, but the user already has one
+    write(path.join(f.p2, '.opencode', 'agents', 'new.md'), 'mine\n');
+    const r = run(f, ['--sync', f.p2]);
+    assert.equal(r.status, 1, r.stdout);
+    const a = (n) => fs.readFileSync(path.join(f.p2, '.opencode', 'agents', n), 'utf8');
+    assert.equal(a('pm.md'), 'user edit\n');
+    assert.equal(a('new.md'), 'mine\n');
+    assert.match(r.stdout, /MODIFIED \.opencode\/agents\/pm\.md \(not overwritten\)\n {2}fix: node -e .*COPYFILE_EXCL.*\n {2}then: node .*--sync/);
+    assert.match(r.stdout, /MODIFIED \.opencode\/agents\/new\.md/);
+    assert.equal(fs.readFileSync(path.join(f.p2, '.opencode', 'commands', 'c.md'), 'utf8'), 'c v2\n');
+    assert.ok(!fs.existsSync(path.join(f.p2, '.opencode', 'agents', 'gone.md')));
+    assert.ok(!fs.existsSync(path.join(f.p2, '.opencode', 'agents', 'sub')), 'empty orphan dir pruned');
+    assert.equal(a('edited-gone.md'), 'user edit\n');
+    assert.match(r.stdout, /WARN ORPHAN \.opencode\/agents\/edited-gone\.md \(modified, not removed\)/);
+    assert.ok(fs.existsSync(path.join(f.root, 'outside.md')));
+    assert.deepEqual(counts(r.stdout), [2, 2], r.stdout); // c.md + manifest; gone.md + sub/old.md
+    const m2 = readManifest(f.p2);
+    assert.equal(m2.files['.opencode/agents/pm.md'], m.files['.opencode/agents/pm.md'], 'MODIFIED keeps old hash');
+    assert.ok(!('.opencode/agents/new.md' in m2.files));
+    assert.ok('.opencode/agents/edited-gone.md' in m2.files && !('.opencode/agents/gone.md' in m2.files));
+    // --check agrees: same MODIFIED paths, orphan only warns.
+    const c = section(run(f, ['--check', f.p2]).stdout, 'manifest').join('\n');
+    assert.match(c, /^MODIFIED \.opencode\/agents\/pm\.md$/m);
+    assert.match(c, /^MODIFIED \.opencode\/agents\/new\.md$/m);
+    assert.doesNotMatch(c, /STALE|MISSING/);
+    // After the .bak fix, --sync restores the file and the project is clean.
+    for (const n of ['pm.md', 'new.md']) fs.renameSync(path.join(f.p2, '.opencode', 'agents', n), path.join(f.p2, '.opencode', 'agents', `${n}.bak`));
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    assert.equal(a('pm.md'), 'pm\n');
+  } finally { f.cleanup(); }
+});
+
+test('--sync: symlinked .opencode pointing outside the project is not written through', () => {
+  const f = syncFixture();
+  try {
+    const out = path.join(f.home, '.config', 'opencode');
+    fs.mkdirSync(out, { recursive: true });
+    try { fs.symlinkSync(out, path.join(f.p2, '.opencode'), 'junction'); } catch (e) {
+      if (process.platform === 'win32' && e.code === 'EPERM') return;
+      throw e;
+    }
+    const r = run(f, ['--sync', f.p2]);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, /resolves outside the project/);
+    assert.deepEqual(fs.readdirSync(out), []);
+  } finally { f.cleanup(); }
+});
+
+const hasGit = spawnSync('git', ['--version']).status === 0;
+test('--sync: warns when .env is not git-ignored', { skip: !hasGit && 'git not found' }, () => {
+  const f = syncFixture();
+  try {
+    assert.equal(spawnSync('git', ['init', '-q', f.p2]).status, 0);
+    const r = run(f, ['--sync', f.p2]);
+    assert.doesNotMatch(r.stdout, /ENV_NOT_IGNORED/);
+    fs.appendFileSync(path.join(f.p2, '.gitignore'), '!/.env\n');
+    const r2 = run(f, ['--sync', f.p2]);
+    assert.equal(r2.status, 0);
+    assert.match(r2.stdout, /WARN ENV_NOT_IGNORED/);
+  } finally { f.cleanup(); }
+});
+
+test('--sync refuses the factory itself; factorySha is nogit unless the factory is a repo root', { skip: !hasGit && 'git not found' }, () => {
+  const f = syncFixture();
+  try {
+    const r = run(f, ['--sync', f.fac]);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /factory into itself/);
+    assert.equal(spawnSync('git', ['init', '-q', f.root]).status, 0); // factory nested in another repo
+    assert.equal(factorySha(f.fac), 'nogit');
+    const g = (...a) => spawnSync('git', ['-C', f.fac, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' });
+    g('init', '-q'); g('add', '-A'); g('commit', '-qm', 'x');
+    assert.match(factorySha(f.fac), /^[0-9a-f]{40}$/);
+  } finally { f.cleanup(); }
+});
+
+test('--sync refuses an empty plan: nothing written or deleted', () => {
+  const f = syncFixture();
+  try {
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    for (const d of ['agents', 'commands', '.opencode', 'opencode.json']) fs.rmSync(path.join(f.fac, d), { recursive: true, force: true });
+    const before = treeHash(f.p2);
+    const r = run(f, ['--sync', f.p2]);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stderr, /ships no owned files/);
+    assert.equal(treeHash(f.p2), before);
+  } finally { f.cleanup(); }
+});
+
+test('--sync: .opencode symlinked into the factory checkout is never written or deleted', () => {
+  const f = syncFixture();
+  try {
+    // Factory nested in the project (.factory layout): f.root is the project, .opencode links into the checkout.
+    try { fs.symlinkSync(path.join(f.fac, '.opencode'), path.join(f.root, '.opencode'), 'junction'); } catch (e) {
+      if (process.platform === 'win32' && e.code === 'EPERM') return;
+      throw e;
+    }
+    // Manifest (read through the link) lists an unmodified orphan inside the factory: must not be deleted.
+    const victim = path.join(f.fac, '.opencode', 'other', 'o.md');
+    write(victim, 'o\n');
+    write(path.join(f.fac, MANIFEST), JSON.stringify({ factorySha: 'x', files: { '.opencode/other/o.md': sha256('o\n') } }));
+    const before = treeHash(path.join(f.fac, '.opencode'));
+    const r = run(f, ['--sync', f.root]);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, /resolves outside the project/);
+    assert.equal(treeHash(path.join(f.fac, '.opencode')), before);
+    assert.ok(fs.existsSync(victim));
+  } finally { f.cleanup(); }
+});
+
+test('--sync: invalid or escaping orphan keys only warn, never name an outside path', () => {
+  const f = syncFixture();
+  try {
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    const out = path.join(f.root, 'ext');
+    write(path.join(out, 'a.md'), 'a\n');
+    try { fs.symlinkSync(out, path.join(f.p2, '.opencode', 'ext'), 'junction'); } catch (e) {
+      if (process.platform === 'win32' && e.code === 'EPERM') return;
+      throw e;
+    }
+    const mp = path.join(f.p2, MANIFEST);
+    const m = JSON.parse(fs.readFileSync(mp, 'utf8'));
+    m.files['.opencode/..\\..\\x'] = sha256('x\n');
+    m.files['.opencode/ext/a.md'] = sha256('a\n');
+    fs.writeFileSync(mp, JSON.stringify(m));
+    const r = run(f, ['--sync', f.p2]);
+    assert.equal(r.status, 0, r.stdout);
+    assert.match(r.stdout, /WARN ORPHAN \.opencode\/\.\.\\\.\.\\x \(invalid manifest path, ignored\)/);
+    assert.match(r.stdout, /WARN ORPHAN \.opencode\/ext\/a\.md \(invalid manifest path, ignored\)/);
+    assert.ok(!r.stdout.includes(out), r.stdout);
+    assert.equal(fs.readFileSync(path.join(out, 'a.md'), 'utf8'), 'a\n');
+  } finally { f.cleanup(); }
+});
+
+test('plan: skips junk in the factory walk; uses git ls-files when the factory is a repo root', { skip: !hasGit && 'git not found' }, () => {
+  const f = fixture();
+  try {
+    const sk = path.join(f.fac, '.opencode', 'skills', 's-fac');
+    for (const n of ['.DS_Store', 'x.swp', 'x.md~', 'node_modules/m.js', '.ver']) write(path.join(sk, n), 'j\n');
+    let keys = Object.keys(plan(f.fac)).filter((k) => k.startsWith('.opencode/skills/s-fac/'));
+    assert.deepEqual(keys.sort(), ['.opencode/skills/s-fac/.ver', '.opencode/skills/s-fac/SKILL.md']);
+    const g = (...a) => spawnSync('git', ['-C', f.fac, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' });
+    g('init', '-q'); g('add', '.opencode/skills/s-fac/SKILL.md', '.opencode/skills/s-fac/.DS_Store', 'agents', 'commands'); g('commit', '-qm', 'x');
+    keys = Object.keys(plan(f.fac));
+    assert.ok(keys.includes('.opencode/skills/s-fac/.DS_Store'), 'tracked file ships');
+    assert.ok(!keys.includes('.opencode/skills/s-fac/.ver') && !keys.includes('.opencode/skills/s-shadow/SKILL.md'), 'untracked files do not ship');
+    assert.ok(keys.includes('.opencode/agents/pm.md'), 'non-recursive dirs still walked');
+  } finally { f.cleanup(); }
+});
+
+test('plan on this factory ships tracked dotfiles', { skip: !hasGit && 'git not found' }, () => {
+  const fac = path.resolve(BIN, '..');
+  if (factorySha(fac) === 'nogit' || !fs.existsSync(path.join(fac, '.opencode/skills/graphify/.graphify_version'))) return;
+  assert.ok('.opencode/skills/graphify/.graphify_version' in plan(fac));
 });

@@ -4,10 +4,11 @@
 //
 // Usage:
 //   node bin/factory-init.mjs --check [project]   read-only drift report (default project: .)
+//   node bin/factory-init.mjs --sync [project]    write owned copies + create-only user files
 //   node bin/factory-init.mjs --help
 //
-// Exit codes: 0 = no drift (warnings allowed), 1 = drift found, 2 = usage error.
-// Not implemented yet (later stories): --sync (BOOT-003), --hook (BOOT-004),
+// Exit codes: 0 = no drift / sync clean (warnings allowed), 1 = drift / sync left problems, 2 = usage error.
+// Not implemented yet (later stories): Claude steps of --sync (BOOT-005), --hook (BOOT-004),
 // --install-tools (BOOT-006), --global. They are rejected as usage errors.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,14 +24,16 @@ const IS_WIN = process.platform === 'win32';
 
 const USAGE = `Usage:
   node bin/factory-init.mjs --check [project]   read-only drift report (no writes)
+  node bin/factory-init.mjs --sync [project]    copy OpenCode files into <project>/.opencode/,
+                                                create .env/templates/.envrc if missing, update .gitignore
   node bin/factory-init.mjs --help
 
-Exit codes: 0 = no drift, 1 = drift found, 2 = usage error.`;
+Exit codes: 0 = no drift / clean sync, 1 = drift / sync left problems, 2 = usage error.`;
 
 // ---------------------------------------------------------------------------
-// Arg parser. Add new modes to MODES (e.g. '--sync' in BOOT-003).
+// Arg parser. Add new modes to MODES.
 // ---------------------------------------------------------------------------
-export const MODES = { '--check': (opts) => check(opts) };
+export const MODES = { '--check': (opts) => check(opts), '--sync': (opts) => sync(opts) };
 
 export function parseArgs(argv) {
   const out = { mode: null, project: null, error: null };
@@ -81,9 +84,13 @@ export function readManifest(project) {
   }
 }
 
+// 'nogit' unless the factory is its own repo/submodule root: a plain copy inside a project repo would
+// otherwise report the project's HEAD and look stale after every project commit.
 export function factorySha(factory) {
-  const r = spawnSync('git', ['-C', factory, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.trim() : 'nogit';
+  const r = spawnSync('git', ['-C', factory, 'rev-parse', '--show-toplevel', 'HEAD'], { encoding: 'utf8' });
+  if (r.status !== 0) return 'nogit';
+  const [top, sha] = r.stdout.trim().split('\n');
+  try { return fs.realpathSync(top) === fs.realpathSync(factory) ? sha : 'nogit'; } catch { return 'nogit'; }
 }
 
 // Files --sync owns (ADR-0005 "What --sync does", step 1): project-relative path -> source path.
@@ -96,24 +103,46 @@ const PLAN_DIRS = [
   ['.opencode/plugins', '.opencode/plugins', true],
 ];
 
+// Editor/OS junk never shipped by the factory (tracked dotfiles like .graphify_version are kept).
+const JUNK = /^(\.DS_Store|Thumbs\.db|\.git|node_modules)$|\.swp$|~$/;
+
 function walk(dir, rel, recursive, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (JUNK.test(e.name)) continue;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) { if (recursive) walk(p, `${rel}/${e.name}`, true, out); }
     else if (e.isFile() && (recursive || e.name.endsWith('.md'))) out.push([`${rel}/${e.name}`, p]);
   }
 }
 
+// Tracked files under the recursive PLAN_DIRS when the factory is its own git root, else null (walk).
+function trackedFiles(factory) {
+  if (factorySha(factory) === 'nogit') return null;
+  const r = spawnSync('git', ['-C', factory, 'ls-files', '-z', '--', ...PLAN_DIRS.filter(([, , rec]) => rec).map(([s]) => s)], { encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.split('\0').filter(Boolean) : null;
+}
+
 export function plan(factory) {
   const files = [];
+  const tracked = trackedFiles(factory);
   for (const [src, dst, recursive] of PLAN_DIRS) {
     const dir = path.join(factory, src);
-    if (fs.existsSync(dir)) walk(dir, dst, recursive, files);
+    if (!fs.existsSync(dir)) continue;
+    if (!recursive || !tracked) { walk(dir, dst, recursive, files); continue; }
+    for (const t of tracked) {
+      const p = path.join(factory, ...t.split('/'));
+      // lstat: tracked-but-deleted files and symlinks are skipped, like walk().
+      if (t.startsWith(`${src}/`) && fs.lstatSync(p, { throwIfNoEntry: false })?.isFile()) files.push([dst + t.slice(src.length), p]);
+    }
   }
   const oc = path.join(factory, 'opencode.json');
   if (fs.existsSync(oc)) files.push(['.opencode/opencode.json', oc]);
   return Object.fromEntries(files.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
+
+// Edited by the user: --sync leaves it alone, so the fix moves it to <file>.bak first (refuses to
+// overwrite an existing .bak). Separate from the --sync command: PowerShell 5.1 has no `&&`.
+const bakFix = (dst) => `node -e "const a=process.argv[1];fs.copyFileSync(a,a+'.bak',fs.constants.COPYFILE_EXCL);fs.rmSync(a)" ${q(dst)}`;
 
 // Each check returns items: { level: 'ok'|'warn'|'fail', line, fix? }.
 export function checkManifest(factory, project) {
@@ -128,10 +157,7 @@ export function checkManifest(factory, project) {
     const st = fs.statSync(dst, { throwIfNoEntry: false });
     if (!st?.isFile()) { items.push({ level: 'fail', line: `MISSING ${rel}${st ? ' (not a file)' : ''}`, fix: sync }); continue; }
     const d = sha256(fs.readFileSync(dst));
-    // Edited by the user: --sync leaves it alone, so the fix moves it to <file>.bak first (refuses to
-    // overwrite an existing .bak). Two separate commands: PowerShell 5.1 has no `&&`.
-    const bak = `node -e "const a=process.argv[1];fs.copyFileSync(a,a+'.bak',fs.constants.COPYFILE_EXCL);fs.rmSync(a)" ${q(dst)}`;
-    if (d !== m.files[rel]) items.push({ level: 'fail', line: `MODIFIED ${rel}`, fix: [bak, sync] });
+    if (d !== m.files[rel]) items.push({ level: 'fail', line: `MODIFIED ${rel}`, fix: [bakFix(dst), sync] });
     else if (d !== sha256(fs.readFileSync(src))) items.push({ level: 'fail', line: `STALE ${rel}`, fix: sync });
   }
   // No longer factory-owned: the project still works, so warn only (exit stays 0, like optional tools).
@@ -253,6 +279,13 @@ export function check({ project, factory = FACTORY_ROOT, home = os.homedir(), en
     ['manifest', () => checkManifest(factory, project)],
     ['skills', () => checkSkills(factory, home, env)],
   ];
+  const { failed, warned } = report(sections);
+  console.log(`check: ${failed} failed, ${warned} warnings`);
+  return failed ? 1 : 0;
+}
+
+// Runs each [name, () => items] section and prints it; shared by --check and --sync.
+function report(sections) {
   let failed = 0, warned = 0;
   for (const [name, run] of sections) {
     console.log(`== ${name} ==`);
@@ -266,7 +299,127 @@ export function check({ project, factory = FACTORY_ROOT, home = os.homedir(), en
       if (it.level === 'warn') warned++;
     }
   }
-  console.log(`check: ${failed} failed, ${warned} warnings`);
+  return { failed, warned };
+}
+
+// ---------------------------------------------------------------------------
+// --sync: the only writer (ADR-0005 "What --sync does", steps 1-5; Claude steps 6-7 are BOOT-005).
+// Owned files are overwritten only while they still match the manifest; user files are create-only.
+// ---------------------------------------------------------------------------
+export const GITIGNORE_HEADER = '# factory-init: generated from .factory (ADR-0005)';
+export const GITIGNORE_LINES = ['/.env', ...PLAN_DIRS.map(([, d]) => `/${d}/`), '/.opencode/opencode.json', `/${MANIFEST}`];
+
+export function sync({ project, factory = FACTORY_ROOT, platform = process.platform }) {
+  const realProj = fs.realpathSync(project);
+  const realFac = fs.realpathSync(factory);
+  if (realProj === realFac) { console.error('factory-init: refusing to --sync the factory into itself'); return 2; }
+  // An empty plan (wrong/partial factory) would turn every owned file into an orphan and delete it.
+  if (!Object.keys(plan(factory)).length) {
+    console.error(`factory-init: ${factory} ships no owned files (wrong or incomplete factory?); refusing to --sync, nothing written or deleted`);
+    return 1;
+  }
+  const abs = (rel) => path.join(project, ...rel.split('/'));
+  const lstat = (p) => fs.lstatSync(p, { throwIfNoEntry: false });
+  // Nearest existing ancestor must resolve inside the project: a symlinked .opencode/ (old global
+  // wiring) must not make us write into ~/.config/opencode or the factory.
+  const under = (r, root) => r === root || r.startsWith(root + path.sep);
+  const inside = (p) => {
+    while (!fs.existsSync(p)) p = path.dirname(p);
+    const r = fs.realpathSync(p);
+    return under(r, realProj) && (!under(r, realFac) || under(realProj, realFac));
+  };
+  let written = 0, removed = 0;
+  // Atomic: temp file + rename, so an interrupted run never leaves a half-written file.
+  const put = (rel, buf) => {
+    const dst = abs(rel);
+    if (!inside(path.dirname(dst))) throw new Error(`${rel} resolves outside the project`);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    const tmp = `${dst}.factory-tmp-${process.pid}`;
+    fs.writeFileSync(tmp, buf);
+    try { fs.renameSync(tmp, dst); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+    written++;
+  };
+  const self = selfCmd(`--sync ${q(project)}`);
+
+  const owned = () => {
+    const items = [];
+    const old = readManifest(project) ?? { files: {} };
+    const files = {};
+    const plans = plan(factory);
+    for (const [rel, src] of Object.entries(plans)) {
+      const dst = abs(rel), had = old.files[rel];
+      const buf = fs.readFileSync(src), want = sha256(buf);
+      const st = lstat(dst);
+      const keep = () => { if (had) files[rel] = had; };
+      if (st && !st.isFile()) { items.push({ level: 'fail', line: `MISSING ${rel} (not a file, left as is)`, fix: [`move ${q(dst)} out of the way`, self] }); keep(); continue; }
+      const cur = st && sha256(fs.readFileSync(dst));
+      if (cur === want) { files[rel] = want; continue; }
+      if (st && cur !== had) { items.push({ level: 'fail', line: `MODIFIED ${rel} (not overwritten)`, fix: [bakFix(dst), self] }); keep(); continue; }
+      try { put(rel, buf); files[rel] = want; } catch (e) { items.push({ level: 'fail', line: `ERROR ${rel}: ${e.message}` }); keep(); }
+    }
+    // Orphans: owned before, no longer shipped. Remove only if unmodified; the manifest is project data, so
+    // only paths under .opencode/ without '..' are ever touched.
+    for (const [rel, had] of Object.entries(old.files)) {
+      if (rel in plans) continue;
+      if (!rel.startsWith('.opencode/') || rel.includes('\\') || rel.split('/').includes('..') || !inside(path.dirname(abs(rel)))) {
+        items.push({ level: 'warn', line: `ORPHAN ${rel} (invalid manifest path, ignored)` }); continue;
+      }
+      const dst = abs(rel), st = lstat(dst);
+      if (!st) continue;
+      if (st.isFile() && sha256(fs.readFileSync(dst)) === had) {
+        fs.rmSync(dst); removed++;
+        const stop = [abs('.opencode'), project].map((p) => path.resolve(p));
+        for (let d = path.resolve(path.dirname(dst)); !stop.includes(d) && d !== path.dirname(d); d = path.dirname(d)) { try { fs.rmdirSync(d); } catch { break; } }
+        continue;
+      }
+      files[rel] = had;
+      items.push({ level: 'warn', line: `ORPHAN ${rel} (modified, not removed)`, fix: `review and delete ${q(dst)}` });
+    }
+    const next = `${JSON.stringify({ factorySha: factorySha(factory), files }, null, 2)}\n`;
+    let prev = null;
+    try { prev = fs.readFileSync(abs(MANIFEST), 'utf8'); } catch { /* first sync */ }
+    if (prev !== next) put(MANIFEST, next);
+    items.push({ level: 'ok', line: `OK ${Object.keys(files).length} owned files` });
+    return items;
+  };
+
+  const userFiles = () => {
+    const items = [];
+    const create = (rel, buf) => {
+      if (lstat(abs(rel))) return;
+      put(rel, buf);
+      items.push({ level: 'ok', line: `CREATED ${rel}` });
+    };
+    const ex = path.join(factory, '.env.example');
+    if (fs.existsSync(ex)) create('.env', fs.readFileSync(ex));
+    const tpl = path.join(factory, 'templates');
+    if (fs.existsSync(tpl) && !lstat(abs('templates'))) {
+      const out = [];
+      walk(tpl, 'templates', true, out);
+      for (const [rel, src] of out) if (rel !== 'templates/envrc') create(rel, fs.readFileSync(src));
+    }
+    const envrc = path.join(tpl, 'envrc');
+    if (platform !== 'win32' && fs.existsSync(envrc)) create('.envrc', fs.readFileSync(envrc));
+
+    // .gitignore: append missing lines once, keep the user's bytes and line endings.
+    let text = '';
+    try { text = fs.readFileSync(abs('.gitignore'), 'utf8'); } catch { /* none yet */ }
+    const have = new Set(text.split(/\r?\n/).map((l) => l.trim()));
+    const add = [GITIGNORE_HEADER, ...GITIGNORE_LINES].filter((l) => !have.has(l));
+    if (add.some((l) => l !== GITIGNORE_HEADER)) {
+      const eol = text.includes('\r\n') ? '\r\n' : '\n';
+      put('.gitignore', text + (text && !text.endsWith('\n') ? eol : '') + add.join(eol) + eol);
+      items.push({ level: 'ok', line: `GITIGNORE +${add.length} lines` });
+    }
+    // check-ignore exits 1 when not ignored, 128 outside a git repo (nothing to protect there).
+    if (lstat(abs('.env')) && spawnSync('git', ['-C', project, 'check-ignore', '-q', '.env']).status === 1) {
+      items.push({ level: 'warn', line: 'ENV_NOT_IGNORED .env is not git-ignored (secrets could be committed)', fix: `remove the rule that un-ignores .env in ${q(abs('.gitignore'))}` });
+    }
+    return items;
+  };
+
+  const { failed, warned } = report([['opencode', owned], ['user files', userFiles]]);
+  console.log(`sync: ${written} written, ${removed} removed, ${failed} failed, ${warned} warnings`);
   return failed ? 1 : 0;
 }
 

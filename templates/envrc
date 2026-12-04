@@ -1,0 +1,2 @@
+dotenv_if_exists
+[ -f .factory/bin/factory-init.mjs ] && node .factory/bin/factory-init.mjs --sync --hook "$PWD"
