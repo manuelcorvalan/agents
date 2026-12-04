@@ -5,10 +5,11 @@
 // Usage:
 //   node bin/factory-init.mjs --check [project]   read-only drift report (default project: .)
 //   node bin/factory-init.mjs --sync [project]    write owned copies + create-only user files
+//   node bin/factory-init.mjs --sync --hook [project]   trigger mode: quiet, always exits 0 (ADR-0005)
 //   node bin/factory-init.mjs --help
 //
 // Exit codes: 0 = no drift / sync clean (warnings allowed), 1 = drift / sync left problems, 2 = usage error.
-// Not implemented yet (later stories): Claude steps of --sync (BOOT-005), --hook (BOOT-004),
+// Not implemented yet (later stories): Claude steps of --sync (BOOT-005),
 // --install-tools (BOOT-006), --global. They are rejected as usage errors.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,6 +27,10 @@ const USAGE = `Usage:
   node bin/factory-init.mjs --check [project]   read-only drift report (no writes)
   node bin/factory-init.mjs --sync [project]    copy OpenCode files into <project>/.opencode/,
                                                 create .env/templates/.envrc if missing, update .gitignore
+  node bin/factory-init.mjs --sync --hook [project]
+                                                trigger mode: no stdout, one stderr line if anything
+                                                changed or is wrong, always exit 0;
+                                                FACTORY_NO_AUTOSYNC=1 makes it a read-only check
   node bin/factory-init.mjs --help
 
 Exit codes: 0 = no drift / clean sync, 1 = drift / sync left problems, 2 = usage error.`;
@@ -36,9 +41,10 @@ Exit codes: 0 = no drift / clean sync, 1 = drift / sync left problems, 2 = usage
 export const MODES = { '--check': (opts) => check(opts), '--sync': (opts) => sync(opts) };
 
 export function parseArgs(argv) {
-  const out = { mode: null, project: null, error: null };
+  const out = { mode: null, project: null, hook: false, error: null };
   for (const a of argv) {
     if (a === '-h' || a === '--help') return { ...out, mode: '--help' };
+    if (a === '--hook') { out.hook = true; continue; }
     if (a.startsWith('-')) {
       if (!(a in MODES)) return { ...out, error: `unknown option: ${a}` };
       if (out.mode) return { ...out, error: `only one mode allowed (got ${out.mode} and ${a})` };
@@ -49,6 +55,7 @@ export function parseArgs(argv) {
     }
   }
   if (!out.mode) return { ...out, error: 'missing mode (e.g. --check)' };
+  if (out.hook && out.mode !== '--sync') return { ...out, error: '--hook is only valid with --sync' };
   return { ...out, project: path.resolve(out.project ?? '.') };
 }
 
@@ -73,7 +80,8 @@ export const q = (p, win = IS_WIN) => win
 const selfCmd = (args) => `node ${q(SCRIPT)} ${args}`;
 
 // ---------------------------------------------------------------------------
-// Manifest: { factorySha, files: { "<project-relative posix path>": sha256 } }
+// Manifest: { factorySha, prewarmedPin?, files: { "<project-relative posix path>": sha256 } }
+// prewarmedPin: codegraph version the last explicit --sync handled (never set by --hook).
 // ---------------------------------------------------------------------------
 export function readManifest(project) {
   try {
@@ -226,6 +234,29 @@ export function checkSkills(factory, home, env) {
   return items;
 }
 
+// Vendored third-party files (skills-lock.json `vendored`): factory-relative path -> { upstreamPath, computedHash, ... }.
+export function checkVendored(factory) {
+  const vendored = JSON.parse(fs.readFileSync(path.join(factory, 'agents', 'skills-lock.json'), 'utf8')).vendored ?? {};
+  const items = [];
+  let ok = 0;
+  const rels = Object.keys(vendored).sort();
+  for (const rel of rels) {
+    const { computedHash, upstreamPath, source, sha } = vendored[rel] ?? {};
+    // Same guards as skill names: the key becomes a path under the factory.
+    if (rel.includes('\\') || rel.includes('..') || path.isAbsolute(rel) || /^[a-zA-Z]:/.test(rel) || computedHash == null) {
+      items.push({ level: 'fail', line: `LOCK_ERROR invalid vendored entry ${JSON.stringify(rel)}`, fix: 'fix the entry in agents/skills-lock.json' }); continue;
+    }
+    const p = path.join(factory, ...rel.split('/'));
+    const fix = `git -C ${q(factory)} checkout -- ${q(rel)} (or re-vendor ${upstreamPath} from ${source}@${sha}; if the new content is intended, update computedHash in agents/skills-lock.json)`;
+    if (!fs.statSync(p, { throwIfNoEntry: false })?.isFile()) { items.push({ level: 'fail', line: `MISSING ${rel}`, fix }); continue; }
+    const buf = fs.readFileSync(p);
+    if (hashMatches(buf, computedHash)) ok++;
+    else items.push({ level: 'fail', line: `DRIFT ${rel} (expected ${computedHash}, got ${sha256(buf)})`, fix });
+  }
+  items.push({ level: 'ok', line: `summary: ${ok} ok, ${rels.length - ok} missing/drift/error` });
+  return items;
+}
+
 // ---------------------------------------------------------------------------
 // Tools: node, git, rtk vs tools.lock.json. Optional tools only warn.
 // ---------------------------------------------------------------------------
@@ -273,19 +304,22 @@ export function checkTools(factory, probe = toolVersion) {
 // ---------------------------------------------------------------------------
 // --check: read-only. Add new probes to the sections list.
 // ---------------------------------------------------------------------------
-export function check({ project, factory = FACTORY_ROOT, home = os.homedir(), env = process.env, probe }) {
+// tools: false skips the version probes (hook mode spawns nothing but git, ADR-0005 safeguard 4).
+export function check({ project, factory = FACTORY_ROOT, home = os.homedir(), env = process.env, probe, tools = true, notes }) {
   const sections = [
-    ['tools', () => checkTools(factory, probe)],
+    ...(tools ? [['tools', () => checkTools(factory, probe)]] : []),
     ['manifest', () => checkManifest(factory, project)],
     ['skills', () => checkSkills(factory, home, env)],
+    ['vendored', () => checkVendored(factory)],
   ];
-  const { failed, warned } = report(sections);
+  const { failed, warned } = report(sections, notes);
   console.log(`check: ${failed} failed, ${warned} warnings`);
   return failed ? 1 : 0;
 }
 
 // Runs each [name, () => items] section and prints it; shared by --check and --sync.
-function report(sections) {
+// notes (optional) collects the warn/fail lines for the one-line hook report.
+function report(sections, notes) {
   let failed = 0, warned = 0;
   for (const [name, run] of sections) {
     console.log(`== ${name} ==`);
@@ -295,6 +329,7 @@ function report(sections) {
       console.log(it.level === 'warn' ? `WARN ${it.line}` : it.line);
       // Multi-step fixes print one command per line, in order.
       if (it.fix) [it.fix].flat().forEach((f, i) => console.log(`  ${i ? 'then' : 'fix'}: ${f}`));
+      if (it.level !== 'ok') notes?.push(it.line);
       if (it.level === 'fail') failed++;
       if (it.level === 'warn') warned++;
     }
@@ -306,10 +341,14 @@ function report(sections) {
 // --sync: the only writer (ADR-0005 "What --sync does", steps 1-5; Claude steps 6-7 are BOOT-005).
 // Owned files are overwritten only while they still match the manifest; user files are create-only.
 // ---------------------------------------------------------------------------
+export const CODEGRAPH_PIN = /@colbymchenry\/codegraph@(\d+\.\d+\.\d+)(?=["'\s]|$)/;
 export const GITIGNORE_HEADER = '# factory-init: generated from .factory (ADR-0005)';
 export const GITIGNORE_LINES = ['/.env', ...PLAN_DIRS.map(([, d]) => `/${d}/`), '/.opencode/opencode.json', `/${MANIFEST}`];
 
-export function sync({ project, factory = FACTORY_ROOT, platform = process.platform }) {
+// hook: called by a SessionStart/direnv/plugin trigger (ADR-0005 safeguards). Steps 1-5 are already
+// owned-only/create-only, so hook mode only adds the codegraph pin report; Claude steps 6-7 (BOOT-005)
+// must skip when hook is set.
+export function sync({ project, factory = FACTORY_ROOT, platform = process.platform, hook = false, notes }) {
   const realProj = fs.realpathSync(project);
   const realFac = fs.realpathSync(factory);
   if (realProj === realFac) { console.error('factory-init: refusing to --sync the factory into itself'); return 2; }
@@ -346,6 +385,12 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
     const old = readManifest(project) ?? { files: {} };
     const files = {};
     const plans = plan(factory);
+    // Pre-warm is explicit-sync only (BOOT-005), so the manifest records the pin the last explicit --sync
+    // handled; hook mode warns every session until one runs, even after it updated opencode.json.
+    const pin = (p) => { try { return CODEGRAPH_PIN.exec(fs.readFileSync(p, 'utf8'))?.[1] ?? null; } catch { return null; } };
+    const facPin = plans['.opencode/opencode.json'] ? pin(plans['.opencode/opencode.json']) : null;
+    const prewarmedPin = hook ? old.prewarmedPin : facPin ?? undefined;
+    if (hook && facPin && old.prewarmedPin !== facPin) items.push({ level: 'warn', line: `CODEGRAPH_PIN ${old.prewarmedPin ?? 'none'} -> ${facPin}: run ${self}`, fix: self });
     for (const [rel, src] of Object.entries(plans)) {
       const dst = abs(rel), had = old.files[rel];
       const buf = fs.readFileSync(src), want = sha256(buf);
@@ -375,7 +420,7 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
       files[rel] = had;
       items.push({ level: 'warn', line: `ORPHAN ${rel} (modified, not removed)`, fix: `review and delete ${q(dst)}` });
     }
-    const next = `${JSON.stringify({ factorySha: factorySha(factory), files }, null, 2)}\n`;
+    const next = `${JSON.stringify({ factorySha: factorySha(factory), prewarmedPin, files }, null, 2)}\n`;
     let prev = null;
     try { prev = fs.readFileSync(abs(MANIFEST), 'utf8'); } catch { /* first sync */ }
     if (prev !== next) put(MANIFEST, next);
@@ -418,15 +463,44 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
     return items;
   };
 
-  const { failed, warned } = report([['opencode', owned], ['user files', userFiles]]);
+  const { failed, warned } = report([['opencode', owned], ['user files', userFiles]], notes);
+  if (written || removed) notes?.unshift(`${written} written, ${removed} removed`);
   console.log(`sync: ${written} written, ${removed} removed, ${failed} failed, ${warned} warnings`);
   return failed ? 1 : 0;
+}
+
+// --sync --hook: never fails the session (always 0), stdout stays empty (SessionStart stdout can reach the
+// model's context), and anything worth saying is one stderr line. FACTORY_NO_AUTOSYNC=1 -> read-only check.
+export function hookSync(opts, env = process.env) {
+  const notes = [];
+  const { log, error } = console;
+  console.log = () => {};
+  console.error = (...a) => notes.push(a.join(' ').replace(/^factory-init: /, '').split('\n')[0]);
+  const off = env.FACTORY_NO_AUTOSYNC === '1';
+  try {
+    if (!fs.statSync(opts.project, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`project is not a directory: ${opts.project}`);
+    if (off) check({ ...opts, env, tools: false, notes });
+    else sync({ ...opts, hook: true, notes });
+  } catch (e) {
+    notes.push(`error: ${e.message}`);
+  } finally {
+    Object.assign(console, { log, error });
+  }
+  if (notes.length) {
+    const more = notes.length > 3 ? `; +${notes.length - 3} more` : '';
+    const details = selfCmd(`${off ? '--check' : '--sync'} ${q(opts.project)}`);
+    console.error(`factory-init${off ? ' (autosync off)' : ''}: ${notes.slice(0, 3).join('; ')}${more} (details: ${details})`);
+  }
+  return 0;
 }
 
 export function main(argv) {
   const opts = parseArgs(argv);
   if (opts.mode === '--help') { console.log(USAGE); return 0; }
+  // Hook triggers must never fail the session (ADR-0005 safeguard): one stderr line, exit 0.
+  if (opts.error && argv.includes('--hook')) { console.error(`factory-init: ${opts.error}`); return 0; }
   if (opts.error) { console.error(`factory-init: ${opts.error}\n${USAGE}`); return 2; }
+  if (opts.hook) return hookSync(opts);
   if (!fs.statSync(opts.project, { throwIfNoEntry: false })?.isDirectory()) {
     console.error(`factory-init: project is not a directory: ${opts.project}`); return 2;
   }

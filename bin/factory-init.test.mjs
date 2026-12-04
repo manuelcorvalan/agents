@@ -7,8 +7,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  parseArgs, sha256, hashMatches, readManifest, plan, factorySha, parseVersion, cmpVersion, checkTools, checkManifest, checkSkills, q, MANIFEST,
-  GITIGNORE_LINES,
+  parseArgs, sha256, hashMatches, readManifest, plan, factorySha, parseVersion, cmpVersion, checkTools, checkManifest, checkSkills, checkVendored, q, MANIFEST,
+  GITIGNORE_LINES, CODEGRAPH_PIN,
 } from './factory-init.mjs';
 
 const BIN = path.dirname(fileURLToPath(import.meta.url));
@@ -84,14 +84,17 @@ const section = (stdout, name) => {
 const statusLines = (lines) => lines.filter((l) => /^(OK|SKIP|MISSING|DRIFT) /.test(l) || l.startsWith('summary:'));
 
 test('parseArgs', () => {
-  assert.deepEqual(parseArgs(['--check']), { mode: '--check', project: path.resolve('.'), error: null });
+  assert.deepEqual(parseArgs(['--check']), { mode: '--check', project: path.resolve('.'), hook: false, error: null });
   assert.equal(parseArgs(['--check', 'p']).project, path.resolve('p'));
   assert.equal(parseArgs(['p', '--check']).project, path.resolve('p'));
   assert.equal(parseArgs(['--help']).mode, '--help');
   assert.equal(parseArgs(['-h', '--bogus']).mode, '--help');
   assert.match(parseArgs([]).error, /missing mode/);
   assert.match(parseArgs(['p']).error, /missing mode/);
-  for (const f of ['--hook', '--install-tools', '--global', '--bogus']) assert.match(parseArgs(['--check', f]).error, /unknown option/);
+  for (const f of ['--install-tools', '--global', '--bogus']) assert.match(parseArgs(['--check', f]).error, /unknown option/);
+  assert.equal(parseArgs(['--hook', '--sync']).hook, true);
+  assert.equal(parseArgs(['--sync', 'p', '--hook']).error, null);
+  for (const a of [['--hook'], ['--check', '--hook'], ['--hook', 'p']]) assert.ok(parseArgs(a).error, a.join(' '));
   assert.match(parseArgs(['--check', '--check']).error, /only one mode/);
   assert.match(parseArgs(['--check', 'a', 'b']).error, /unexpected argument/);
 });
@@ -147,12 +150,25 @@ test('readManifest', () => {
 test('CLI usage errors exit 2', () => {
   const f = fixture();
   try {
-    for (const args of [[], ['--sync', '--hook', f.prj], ['--check', '--hook'], ['--install-tools'], ['--check', path.join(f.root, 'nope')]]) {
+    for (const args of [[], ['--install-tools'], ['--check', path.join(f.root, 'nope')]]) {
       const r = run(f, args);
       assert.equal(r.status, 2, args.join(' '));
       assert.match(r.stderr, /factory-init:/);
     }
     assert.equal(run(f, ['--help']).status, 0);
+  } finally { f.cleanup(); }
+});
+
+test('CLI usage errors with --hook: one stderr line, exit 0', () => {
+  const f = fixture();
+  try {
+    for (const args of [['--hook', f.prj], ['--check', '--hook'], ['--sync', '--hook', '--bogus'], ['--sync', '--hook', 'a', 'b']]) {
+      const r = run(f, args);
+      assert.equal(r.status, 0, args.join(' '));
+      assert.equal(r.stdout, '', args.join(' '));
+      assert.match(r.stderr, /^factory-init: .+\n$/, args.join(' '));
+      assert.equal(r.stderr.trimEnd().split('\n').length, 1, r.stderr);
+    }
   } finally { f.cleanup(); }
 });
 
@@ -288,6 +304,37 @@ test('skills: names with a separator or .. are lock errors', () => {
     assert.equal(errs.length, 4);
     assert.ok(errs.every((i) => i.level === 'fail' && i.fix));
   } finally { f.cleanup(); }
+});
+
+test('vendored: OK, CRLF OK, DRIFT, MISSING, lock errors', () => {
+  const f = fixture();
+  try {
+    const lockPath = path.join(f.fac, 'agents', 'skills-lock.json');
+    const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+    const ent = (body) => ({ source: 'x/y', sourceType: 'github', sha: 'a'.repeat(40), upstreamPath: 'u', computedHash: sha256(Buffer.from(body)) });
+    write(path.join(f.fac, 'v', 'ok.js'), 'ok\n');
+    write(path.join(f.fac, 'v', 'crlf.js'), 'c\r\n');
+    write(path.join(f.fac, 'v', 'drift.js'), 'edited\n');
+    lock.vendored = { 'v/ok.js': ent('ok\n'), 'v/crlf.js': ent('c\n'), 'v/drift.js': ent('d\n'), 'v/gone.js': ent('g\n') };
+    for (const n of ['../evil', 'v/../ok.js', 'v\\ok.js', '/etc/passwd', 'C:/x']) lock.vendored[n] = ent('ok\n');
+    fs.writeFileSync(lockPath, JSON.stringify(lock));
+    const items = checkVendored(f.fac);
+    const lines = items.map((i) => i.line);
+    assert.equal(items.filter((i) => i.line.startsWith('LOCK_ERROR')).length, 5);
+    assert.ok(lines.some((l) => l.startsWith('DRIFT v/drift.js')));
+    assert.ok(lines.some((l) => l === 'MISSING v/gone.js'));
+    assert.ok(!lines.some((l) => /ok\.js|crlf/.test(l) && !l.startsWith('LOCK_ERROR')), lines.join('\n'));
+    assert.ok(items.filter((i) => i.level === 'fail').every((i) => i.fix));
+    assert.ok(lines.includes('summary: 2 ok, 7 missing/drift/error'));
+    const r = run(f, ['--check', f.prj]);
+    assert.match(section(r.stdout, 'vendored').join('\n'), /DRIFT v\/drift\.js[\s\S]*fix: git -C .* checkout -- v\/drift\.js/);
+    assert.equal(r.status, 1);
+  } finally { f.cleanup(); }
+});
+
+test('vendored: real factory lock verifies clean', () => {
+  const items = checkVendored(path.resolve(BIN, '..'));
+  assert.deepEqual(items.filter((i) => i.level !== 'ok'), []);
 });
 
 test('checkTools: edition noted as not verifiable', () => {
@@ -587,4 +634,194 @@ test('plan on this factory ships tracked dotfiles', { skip: !hasGit && 'git not 
   const fac = path.resolve(BIN, '..');
   if (factorySha(fac) === 'nogit' || !fs.existsSync(path.join(fac, '.opencode/skills/graphify/.graphify_version'))) return;
   assert.ok('.opencode/skills/graphify/.graphify_version' in plan(fac));
+});
+
+// ---------------------------------------------------------------------------
+// --sync --hook (BOOT-004)
+// ---------------------------------------------------------------------------
+const hook = (f, prj, env = {}) => spawnSync(process.execPath, [path.join(f.fac, 'bin', 'factory-init.mjs'), '--sync', '--hook', prj], { encoding: 'utf8', env: { ...f.env, ...env } });
+const oneLine = (r) => { assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout, ''); assert.equal(r.stderr.trimEnd().split('\n').length, 1, r.stderr); };
+
+test('--hook: fresh project synced quietly; no-op run prints nothing at all', () => {
+  const f = syncFixture();
+  try {
+    const r = hook(f, f.p2);
+    oneLine(r);
+    assert.match(r.stderr, /^factory-init: \d+ written, 0 removed/);
+    // ADR-0005 table: hook mode does the create-only user-file steps too.
+    assert.ok(fs.existsSync(path.join(f.p2, '.env')) && fs.existsSync(path.join(f.p2, '.gitignore')));
+    assert.equal(run(f, ['--check', f.p2]).status, 0);
+    const before = treeHash(f.p2);
+    const r2 = hook(f, f.p2);
+    assert.deepEqual([r2.status, r2.stdout, r2.stderr], [0, '', '']);
+    assert.equal(treeHash(f.p2), before);
+  } finally { f.cleanup(); }
+});
+
+test('--hook: updates unmodified owned files, leaves a user-edited one and reports MODIFIED', () => {
+  const f = syncFixture();
+  try {
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    write(path.join(f.fac, 'agents', 'pm.md'), 'pm v2\n');
+    write(path.join(f.fac, 'commands', 'c.md'), 'c v2\n');
+    write(path.join(f.p2, '.opencode', 'commands', 'c.md'), 'user edit\n');
+    write(path.join(f.p2, '.env'), 'MINE=1\n');
+    const r = hook(f, f.p2);
+    oneLine(r);
+    // 2 = pm.md + manifest.
+    assert.match(r.stderr, /2 written, 0 removed; MODIFIED \.opencode\/commands\/c\.md \(not overwritten\)/);
+    assert.equal(fs.readFileSync(path.join(f.p2, '.opencode', 'agents', 'pm.md'), 'utf8'), 'pm v2\n');
+    assert.equal(fs.readFileSync(path.join(f.p2, '.opencode', 'commands', 'c.md'), 'utf8'), 'user edit\n');
+    assert.equal(fs.readFileSync(path.join(f.p2, '.env'), 'utf8'), 'MINE=1\n');
+  } finally { f.cleanup(); }
+});
+
+test('--hook: codegraph pin change is reported, not pre-warmed', () => {
+  const f = syncFixture();
+  try {
+    write(path.join(f.fac, 'opencode.json'), '{"mcp":{"codegraph":{"command":["npx","-y","@colbymchenry/codegraph@1.0.0","serve"]}}}\n');
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    assert.deepEqual(hook(f, f.p2).stderr, '', 'same pin: quiet');
+    write(path.join(f.fac, 'opencode.json'), '{"mcp":{"codegraph":{"command":["npx","-y","@colbymchenry/codegraph@1.1.0","serve"]}}}\n');
+    const r = hook(f, f.p2);
+    oneLine(r);
+    assert.match(r.stderr, /CODEGRAPH_PIN 1\.0\.0 -> 1\.1\.0: run node .*factory-init\.mjs --sync/);
+    assert.doesNotMatch(run(f, ['--sync', f.p2]).stdout, /CODEGRAPH_PIN/, 'explicit sync does not warn');
+  } finally { f.cleanup(); }
+});
+
+test('--hook: pin change warns every session until an explicit --sync records prewarmedPin', () => {
+  const f = syncFixture();
+  try {
+    const oc = (v) => write(path.join(f.fac, 'opencode.json'), `{"mcp":{"codegraph":{"command":["npx","-y","@colbymchenry/codegraph@${v}","serve"]}}}\n`);
+    const pinOf = () => readManifest(f.p2).prewarmedPin;
+    oc('1.6.7');
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    assert.equal(pinOf(), '1.6.7');
+    oc('1.6.8');
+    for (let i = 0; i < 2; i++) {
+      const r = hook(f, f.p2);
+      oneLine(r);
+      assert.match(r.stderr, /CODEGRAPH_PIN 1\.6\.7 -> 1\.6\.8/, `hook run ${i + 1}`);
+      assert.equal(pinOf(), '1.6.7', 'hook never records the pin');
+    }
+    assert.match(fs.readFileSync(path.join(f.p2, '.opencode', 'opencode.json'), 'utf8'), /codegraph@1\.6\.8/, 'hook still updates opencode.json');
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    assert.equal(pinOf(), '1.6.8');
+    assert.deepEqual(hook(f, f.p2).stderr, '', 'cleared by explicit sync');
+    // Old manifest without prewarmedPin: warn.
+    const mp = path.join(f.p2, MANIFEST), m = JSON.parse(fs.readFileSync(mp, 'utf8'));
+    delete m.prewarmedPin;
+    fs.writeFileSync(mp, JSON.stringify(m));
+    assert.match(hook(f, f.p2).stderr, /CODEGRAPH_PIN none -> 1\.6\.8/);
+  } finally { f.cleanup(); }
+});
+
+test('CODEGRAPH_PIN matches exact semver only', () => {
+  assert.equal(CODEGRAPH_PIN.exec('"@colbymchenry/codegraph@1.6.7"')?.[1], '1.6.7');
+  for (const s of ['"@colbymchenry/codegraph@latest"', '"@colbymchenry/codegraph@1.6"', '"@colbymchenry/codegraph@1.6.7-beta"', '"@colbymchenry/codegraph@^1.6.7"']) assert.equal(CODEGRAPH_PIN.exec(s), null, s);
+});
+
+test('real factory pins: codegraph semver and equal, ponytail exact, marketplace github shas', () => {
+  const fac = path.resolve(BIN, '..');
+  const read = (rel) => fs.readFileSync(path.join(fac, rel), 'utf8');
+  const pins = ['.mcp.json', 'opencode.json'].map((rel) => CODEGRAPH_PIN.exec(read(rel))?.[1]);
+  for (const p of pins) assert.match(p ?? '', /^\d+\.\d+\.\d+$/);
+  assert.equal(pins[0], pins[1], '.mcp.json and opencode.json codegraph pins differ');
+  const ponytail = JSON.parse(read('opencode.json')).plugins.filter((p) => p.includes('ponytail'));
+  assert.ok(ponytail.length > 0, 'ponytail plugin listed');
+  for (const p of ponytail) assert.match(p, /^@[\w-]+\/ponytail@\d+\.\d+\.\d+$/);
+  const gh = JSON.parse(read('.claude-plugin/marketplace.json')).plugins.filter((p) => p.source?.source === 'github');
+  assert.ok(gh.length > 0, 'github entries present');
+  for (const p of gh) assert.match(p.source.sha ?? '', /^[0-9a-f]{40}$/, p.name);
+});
+
+// Stub every tool a sync could reach for; only git may run (AC-2).
+test('--hook: spawns nothing but git (stubbed PATH)', { skip: (process.platform === 'win32' || !hasGit) && 'POSIX stubs + git needed' }, () => {
+  const f = syncFixture();
+  try {
+    const bin = path.join(f.root, 'stub-bin'), logf = path.join(f.root, 'spawn.log');
+    const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+    for (const t of ['git', 'claude', 'npx', 'npm', 'rtk', 'curl', 'wget', 'codegraph', 'sh', 'bash', 'python3']) {
+      const tail = t === 'git' ? `exec ${q(realGit)} "$@"` : 'exit 0';
+      write(path.join(bin, t), `#!/bin/sh\necho "${t} $*" >> ${q(logf)}\n${tail}\n`);
+      fs.chmodSync(path.join(bin, t), 0o755);
+    }
+    write(path.join(f.fac, 'opencode.json'), '{"x":"@colbymchenry/codegraph@1.1.0"}\n');
+    for (const env of [{}, {}, { FACTORY_NO_AUTOSYNC: '1' }]) assert.equal(hook(f, f.p2, { ...env, PATH: bin }).status, 0);
+    const calls = fs.existsSync(logf) ? fs.readFileSync(logf, 'utf8').trim().split('\n') : [];
+    assert.ok(calls.length > 0, 'stub PATH is used');
+    for (const c of calls) assert.match(c, /^git /, c);
+  } finally { f.cleanup(); }
+});
+
+test('--hook: FACTORY_NO_AUTOSYNC=1 is read-only, exits 0, one line on drift', () => {
+  const f = syncFixture();
+  try {
+    const before = treeHash(f.root);
+    const r = hook(f, f.p2, { FACTORY_NO_AUTOSYNC: '1' });
+    assert.equal(treeHash(f.root), before, 'no writes');
+    oneLine(r);
+    assert.match(r.stderr, /^factory-init \(autosync off\): NO_MANIFEST .*details: node .*--check/);
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    assert.deepEqual(hook(f, f.p2, { FACTORY_NO_AUTOSYNC: '1' }).stderr, '');
+  } finally { f.cleanup(); }
+});
+
+test('--hook: always exits 0 with one stderr line on every failure', () => {
+  const f = syncFixture();
+  try {
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    const cases = [
+      ['missing project', () => {}, path.join(f.root, 'nope'), /project is not a directory/],
+      ['factory itself', () => {}, f.fac, /refusing to --sync the factory into itself/],
+      ['corrupt manifest', () => { write(path.join(f.p2, MANIFEST), '{bad'); write(path.join(f.p2, '.opencode', 'agents', 'pm.md'), 'edit\n'); }, f.p2, /MODIFIED \.opencode\/agents\/pm\.md/],
+      ['.opencode is a file', () => { fs.rmSync(path.join(f.p2, '.opencode'), { recursive: true }); write(path.join(f.p2, '.opencode'), 'x'); }, f.p2, /ERROR/],
+      ['empty plan (missing submodule content)', () => { for (const d of ['agents', 'commands', '.opencode', 'opencode.json']) fs.rmSync(path.join(f.fac, d), { recursive: true, force: true }); }, f.p2, /ships no owned files/],
+    ];
+    for (const [name, setup, prj, re] of cases) {
+      setup();
+      const r = hook(f, prj);
+      assert.equal(r.status, 0, name);
+      assert.equal(r.stdout, '', name);
+      assert.equal(r.stderr.trimEnd().split('\n').length, 1, `${name}: ${r.stderr}`);
+      assert.match(r.stderr, re, name);
+    }
+  } finally { f.cleanup(); }
+});
+
+test('--hook: read-only project dir exits 0', { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'needs POSIX non-root' }, () => {
+  const f = syncFixture();
+  try {
+    assert.equal(run(f, ['--sync', f.p2]).status, 0);
+    write(path.join(f.fac, 'agents', 'pm.md'), 'pm v2\n');
+    const ro = [f.p2, path.join(f.p2, '.opencode'), path.join(f.p2, '.opencode', 'agents')];
+    for (const d of ro) fs.chmodSync(d, 0o555);
+    try {
+      const r = hook(f, f.p2);
+      oneLine(r);
+      assert.match(r.stderr, /ERROR .opencode\/agents\/pm\.md/);
+    } finally { for (const d of ro) fs.chmodSync(d, 0o755); }
+  } finally { f.cleanup(); }
+});
+
+// AC-3: real factory (this repo) into a temp project; median of 5 no-op hook runs.
+test('--hook: no-op on an already-synced project is fast (median of 5 < 1 s)', { skip: process.platform === 'win32' && 'Windows timing is BOOT-018' }, () => {
+  const prj = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-hook-'));
+  try {
+    const script = path.join(BIN, 'factory-init.mjs');
+    const go = (...a) => spawnSync(process.execPath, [script, ...a, prj], { encoding: 'utf8' });
+    go('--sync');
+    go('--sync', '--hook');
+    const ms = [];
+    for (let i = 0; i < 5; i++) {
+      const t = process.hrtime.bigint();
+      const r = go('--sync', '--hook');
+      ms.push(Number(process.hrtime.bigint() - t) / 1e6);
+      assert.deepEqual([r.status, r.stdout], [0, '']);
+    }
+    const median = ms.sort((a, b) => a - b)[2];
+    console.log(`# hook no-op ms: ${ms.map((x) => x.toFixed(0)).join(' ')} median ${median.toFixed(0)}`);
+    assert.ok(median < 1000, `median ${median} ms`);
+  } finally { fs.rmSync(prj, { recursive: true, force: true }); }
 });
