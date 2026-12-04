@@ -162,7 +162,7 @@ jobs:
           $D = Join-Path $env:RUNNER_TEMP 'direnv'; New-Item -ItemType Directory -Force $D | Out-Null
           Invoke-WebRequest "https://github.com/direnv/direnv/releases/download/$env:DIRENV_VERSION/direnv.windows-amd64.exe" -OutFile "$D\direnv.exe"
           $env:Path = "$D;$env:Path"
-          $env:XDG_CONFIG_HOME = Join-Path $env:RUNNER_TEMP 'direnv-cfg'; $env:XDG_DATA_HOME = Join-Path $env:RUNNER_TEMP 'direnv-data'
+          $env:XDG_CONFIG_HOME = Join-Path $env:RUNNER_TEMP 'direnv-cfg'; $env:XDG_DATA_HOME = Join-Path $env:RUNNER_TEMP 'direnv-data'; $env:XDG_CACHE_HOME = Join-Path $env:RUNNER_TEMP 'direnv-cache'
           direnv version
           $P = Join-Path $env:RUNNER_TEMP 'direnv-proj'; New-Item -ItemType Directory -Force $P | Out-Null
           Set-Content -Path "$P\.envrc" -Value 'export SPIKE_DIRENV=loaded' -NoNewline
