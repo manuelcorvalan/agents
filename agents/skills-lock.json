@@ -109,5 +109,112 @@
       "skillPath": null,
       "computedHash": null
     }
+  },
+  "vendored": {
+    ".opencode/plugins/caveman/LICENSE": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "LICENSE",
+      "computedHash": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    ".opencode/plugins/caveman/NOTICE": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "NOTICE",
+      "computedHash": "14a6f7ba4406a876c904dd2a167cd4f05d348cb3e53af2a3c5164b724ba7c129"
+    },
+    ".opencode/plugins/caveman/caveman-config.cjs": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/hooks/caveman-config.js",
+      "computedHash": "a0f9ee90ff7687707d3190c7765b3928af470853e1d23386dcd5fc63ead53ddf"
+    },
+    ".opencode/plugins/caveman/caveman-parse.cjs": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/hooks/caveman-parse.js",
+      "computedHash": "595d7bbb4634c7533cf16705314d8e58b7c8409ab0426f2b076a1b85d821ecce"
+    },
+    ".opencode/plugins/caveman/commands/caveman-commit.md": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/plugins/opencode/commands/caveman-commit.md",
+      "computedHash": "91c95a462a82d8442e896c1cdaffaf2d983857ed3e76fd4f0e5c936177140171"
+    },
+    ".opencode/plugins/caveman/commands/caveman-compress.md": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/plugins/opencode/commands/caveman-compress.md",
+      "computedHash": "c7d60edfbbba43131c990c93c01c12b65310ff7a7ef0d061449397f4cab055fd"
+    },
+    ".opencode/plugins/caveman/commands/caveman-help.md": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/plugins/opencode/commands/caveman-help.md",
+      "computedHash": "c83c00982eeb6d18a6e4326aa2e13b778397937f3e5c4551d383a1005d160654"
+    },
+    ".opencode/plugins/caveman/commands/caveman-review.md": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/plugins/opencode/commands/caveman-review.md",
+      "computedHash": "41c6c0e560beeb8750e2abb171a2b78150b897902a7b608262caa381e6bc6bcf"
+    },
+    ".opencode/plugins/caveman/commands/caveman-stats.md": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/plugins/opencode/commands/caveman-stats.md",
+      "computedHash": "58882a46a5ded1fa39f38ad8f20b6d74b5a895d833f351e2f6a7c630f233f951"
+    },
+    ".opencode/plugins/caveman/commands/caveman.md": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/plugins/opencode/commands/caveman.md",
+      "computedHash": "ec3e95320e6f0fba2869ddacf4ff0389fe02cdda4dc351624bbb9166fe43f897"
+    },
+    ".opencode/plugins/caveman/commands/megacave.md": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/plugins/opencode/commands/megacave.md",
+      "computedHash": "17fc615a3b6f0a0dc09bffd6a42d25f9c83edb0fa814575c5cc9205855722141"
+    },
+    ".opencode/plugins/caveman/commands/ultracave.md": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/plugins/opencode/commands/ultracave.md",
+      "computedHash": "9382c6efb603c40a614497006a4acb07d6f7a27a073ae497cb3d13cb9f7d5140"
+    },
+    ".opencode/plugins/caveman/package.json": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/plugins/opencode/package.json",
+      "computedHash": "b603811ba72eb71581db5b02045fb5f8903e3c46dcf7b40f36eeb81fbba23274"
+    },
+    ".opencode/plugins/caveman/plugin.js": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/plugins/opencode/plugin.js",
+      "computedHash": "24f847367b0aa5ae3f6da1431414a23c26d9b728ced25f7d2860681795d17226"
+    },
+    ".opencode/plugins/caveman/server.js": {
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github",
+      "sha": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "upstreamPath": "src/plugins/opencode/server.js",
+      "computedHash": "9097d721d6d1964e1f1004fcd492f577e7ed271fdcf3b80b86114d050853d0d0"
+    }
   }
 }
