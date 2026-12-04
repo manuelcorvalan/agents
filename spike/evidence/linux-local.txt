@@ -90,3 +90,6 @@ OPENCODE_CONFIG_DIR=<dir>: debug config lists <dir>/opencode.json and <dir> INST
 caveman OpenCode plugin (src/plugins/opencode @41d4d9a): needs plugin.js, server.js, package.json + caveman-config.cjs + caveman-parse.cjs (from src/hooks); loads from .opencode/plugins/caveman/ (server.js) without error;
   listing it ALSO in "plugins" loads it twice; writes mode flag to $OPENCODE_CONFIG_DIR|$XDG_CONFIG_HOME/opencode|~/.config/opencode/.caveman-active (user-level); rules from ~/.config/opencode/AGENTS.md by installer.
 rtk.ts (OpenCode shim, default export id "rtk") loads from project .opencode/plugins/ with and without rtk on PATH (no load error).
+
+## Plugin bin/ on hook PATH (fixture with bin/spike-binprobe, SessionStart shell hook)
+$ command -v spike-binprobe   (inside hook)  -> no output; hook PATH starts with mise/node dirs, no <plugin>/bin  => plugin bin/ NOT on hook PATH

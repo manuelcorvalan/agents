@@ -1,0 +1,778 @@
+# BOOT-000 CI evidence, workflow spike-boot-000 (filtered RESULT / timing / hash / rtk / direnv lines)
+
+## run 1: https://github.com/manuelcorvalan/agents/actions/runs/47364217533
+ubuntu | sync-probe (bash) | SELF-TEST PASS
+ubuntu | sync-probe (bash) | {"mode":"check","ok":true,"problems":[]}
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 44
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 44
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 46
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 45
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 47
+ubuntu | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+ubuntu | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash claude_version = 2.1.336 (Claude Code)
+ubuntu | claude-e2e (bash) | RESULT Linux-bash validate_rc = 0
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mkt_add_local_ok = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash committed_settings_still_relative = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash install_ok = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash install_deps = + 2 dependencies: caveman, ponytail
+ubuntu | claude-e2e (bash) | RESULT Linux-bash list_has_caveman_project = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash list_has_ponytail_project = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash list_read_in_place = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_agents_dir_ignored = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash pinned_shas = {"opencode-agents@opencode-agents":"23efe2ed3922","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_hook_markers = ["ss-exec","ss-shell"]
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ss-exec_env = {"root":"/home/runner/work/_temp/cc-Linux-bash-yGtJoY/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/opt/hostedtoolcache/node/22.23.5/x64/bin","/snap/bin","/home/runner/.local/bin"]}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ss-shell_env = {"root":"/home/runner/work/_temp/cc-Linux-bash-yGtJoY/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/opt/hostedtoolcache/node/22.23.5/x64/bin","/snap/bin","/home/runner/.local/bin"]}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_api_requests = 6
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ctx_exec_in_request = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ctx_shell_in_request = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_agent_body_path = /home/runner/work/_temp/cc-Linux-bash-yGtJoY/proj/.factory/agents/canon.md
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_agent_listed_namespaced = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.sh"]
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mcp_list_ms_cold = 1217
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✘ Failed to connect — CONNECTION_CLOSED: Connection closed
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mcp_list_ms_warm = 1255
+ubuntu | claude-e2e (bash) | RESULT Linux-bash rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash opencode_version = opencode v2.4.4
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash legacy_mcp_normalized = true
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash legacy_plugin_key_normalized = true
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash config_order = ["<T>/home/.config/opencode","<T>/proj/opencode.json","<T>/proj/.opencode/opencode.json","<T>/proj/.opencode"]
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash agents_rc = 0
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash prec_winner = prec-from-dot
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash synced_agent_count = 4
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash factory_sync_plugin = {"rc":0,"err":null,"ms":45,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"45efd2c6cc4907e5ce481b6581f1973aa86613c1\",\"written\":29,\"unchanged\":0,\"modified\":[],\"manifestWritten\":true,\"internalMs\":10.76}\n","runtime":"bun"}
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash mcp_marker-legacy.log = spawned linux 2026-12-04T15:23:41.175Z
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash mcp_marker-v2.log = spawned linux 2026-12-04T15:23:41.182Z
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=INFO run=fcc3522a msg="loading plugin" id=/home/runner/work/_temp/oc-Linux-bash-atceEw/proj/.opencode/plugins/factory-sync.js entrypoint=file:///home/runner/work/_temp/oc-Linux-bash-atceEw/proj/.opencode/plugins/factory-sync.js http.span=104 role=server
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=INFO run=f099a111 msg="loading plugin" id=/home/runner/work/_temp/oc-Linux-bash-atceEw/proj/.opencode/plugins/factory-sync.js entrypoint=file:///home/runner/work/_temp/oc-Linux-bash-atceEw/proj/.opencode/plugins/factory-sync.js http.span=102 role=server
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=INFO run=f099a111 message="mcp connected" server=legacy tools=0 http.span=1460 role=server server=legacy directory=/home/runner/work/_temp/oc-Linux-bash-atceEw/proj connectionID=b8be8878-06d6-4d1d-b315-5feddd32318e
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=INFO run=f099a111 message="mcp connected" server=marker tools=0 http.span=1461 role=server server=marker directory=/home/runner/work/_temp/oc-Linux-bash-atceEw/proj connectionID=e364fb6d-5325-4309-a3b7-ec0f524408c9
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash factory_sync_second_start = {"rc":0,"err":null,"ms":43,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"45efd2c6cc4907e5ce481b6581f1973aa86613c1\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":8.33}\n","runtime":"bun"}
+ubuntu | rtk-oss asset (bash) | rtk-oss-x86_64-unknown-linux-musl.tar.gz: OK
+ubuntu | rtk-oss asset (bash) | rtk 1.3.0
+ubuntu | rtk-oss asset (bash) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+macos | sync-probe (bash) | SELF-TEST PASS
+macos | sync-probe (bash) | {"mode":"check","ok":true,"problems":[]}
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 110
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 92
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 106
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 92
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 108
+macos | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+macos | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+macos | claude-e2e (bash) | RESULT macOS-bash claude_version = 2.1.336 (Claude Code)
+macos | claude-e2e (bash) | RESULT macOS-bash validate_rc = 0
+macos | claude-e2e (bash) | RESULT macOS-bash mkt_add_local_ok = true
+macos | claude-e2e (bash) | RESULT macOS-bash committed_settings_still_relative = true
+macos | claude-e2e (bash) | RESULT macOS-bash install_ok = true
+macos | claude-e2e (bash) | RESULT macOS-bash install_deps = + 2 dependencies: caveman, ponytail
+macos | claude-e2e (bash) | RESULT macOS-bash list_has_caveman_project = true
+macos | claude-e2e (bash) | RESULT macOS-bash list_has_ponytail_project = true
+macos | claude-e2e (bash) | RESULT macOS-bash list_read_in_place = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_agents_dir_ignored = true
+macos | claude-e2e (bash) | RESULT macOS-bash pinned_shas = {"opencode-agents@opencode-agents":"104164758322","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+macos | claude-e2e (bash) | RESULT macOS-bash default_hook_markers = ["ss-exec","ss-shell"]
+macos | claude-e2e (bash) | RESULT macOS-bash default_ss-exec_env = {"root":"/Users/runner/work/_temp/cc-macOS-bash-TdTDHY/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/Users/runner/hostedtoolcache/node/22.23.5/arm64/bin","/opt/homebrew/opt/rustup/bin","/opt/homebrew/lib/ruby/gems/3.4.0/bin"]}
+macos | claude-e2e (bash) | RESULT macOS-bash default_ss-shell_env = {"root":"/Users/runner/work/_temp/cc-macOS-bash-TdTDHY/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/Users/runner/hostedtoolcache/node/22.23.5/arm64/bin","/opt/homebrew/opt/rustup/bin","/opt/homebrew/lib/ruby/gems/3.4.0/bin"]}
+macos | claude-e2e (bash) | RESULT macOS-bash default_api_requests = 6
+macos | claude-e2e (bash) | RESULT macOS-bash default_ctx_exec_in_request = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_ctx_shell_in_request = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_agent_body_path = /Users/runner/work/_temp/cc-macOS-bash-TdTDHY/proj/.factory/agents/canon.md
+macos | claude-e2e (bash) | RESULT macOS-bash default_agent_listed_namespaced = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+macos | claude-e2e (bash) | RESULT macOS-bash default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.sh"]
+macos | claude-e2e (bash) | RESULT macOS-bash mcp_list_ms_cold = 2071
+macos | claude-e2e (bash) | RESULT macOS-bash mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✘ Failed to connect — CONNECTION_CLOSED: Connection closed
+macos | claude-e2e (bash) | RESULT macOS-bash mcp_list_ms_warm = 1587
+macos | claude-e2e (bash) | RESULT macOS-bash rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+macos | opencode-e2e (bash) | RESULT macOS-bash opencode_version = opencode v2.4.4
+macos | opencode-e2e (bash) | RESULT macOS-bash legacy_mcp_normalized = true
+macos | opencode-e2e (bash) | RESULT macOS-bash legacy_plugin_key_normalized = true
+macos | opencode-e2e (bash) | RESULT macOS-bash config_order = ["<T>/home/.config/opencode","<T>/proj/opencode.json","<T>/proj/.opencode/opencode.json","<T>/proj/.opencode"]
+macos | opencode-e2e (bash) | RESULT macOS-bash agents_rc = 0
+macos | opencode-e2e (bash) | RESULT macOS-bash prec_winner = prec-from-dot
+macos | opencode-e2e (bash) | RESULT macOS-bash synced_agent_count = 4
+macos | opencode-e2e (bash) | RESULT macOS-bash factory_sync_plugin = {"rc":0,"err":null,"ms":84,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"45efd2c6cc4907e5ce481b6581f1973aa86613c1\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":25.79}\n","runtime":"bun"}
+macos | opencode-e2e (bash) | RESULT macOS-bash mcp_marker-legacy.log = spawned darwin 2026-12-04T15:23:58.352Z
+macos | opencode-e2e (bash) | RESULT macOS-bash mcp_marker-v2.log = spawned darwin 2026-12-04T15:23:58.377Z
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=INFO run=229c9b2d msg="loading plugin" id=/Users/runner/work/_temp/oc-macOS-bash-eabVl6/proj/.opencode/plugins/factory-sync.js entrypoint=file:///Users/runner/work/_temp/oc-macOS-bash-eabVl6/proj/.opencode/plugins/factory-sync.js http.span=174 role=serve
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=INFO run=d0941e73 msg="loading plugin" id=/Users/runner/work/_temp/oc-macOS-bash-eabVl6/proj/.opencode/plugins/factory-sync.js entrypoint=file:///Users/runner/work/_temp/oc-macOS-bash-eabVl6/proj/.opencode/plugins/factory-sync.js http.span=148 role=serve
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=INFO run=d0941e73 msg="loading plugin" id=/Users/runner/work/_temp/oc-macOS-bash-eabVl6/proj/.opencode/plugins/factory-sync.js entrypoint=file:///Users/runner/work/_temp/oc-macOS-bash-eabVl6/proj/.opencode/plugins/factory-sync.js http.span=1952 role=serv
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=INFO run=d0941e73 message="mcp connected" server=legacy tools=0 http.span=1976 role=server server=legacy directory=/Users/runner/work/_temp/oc-macOS-bash-eabVl6/proj connectionID=b0140307-bf35-4a5e-b27c-16d421b5be16
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=INFO run=d0941e73 message="mcp connected" server=marker tools=0 http.span=1978 role=server server=marker directory=/Users/runner/work/_temp/oc-macOS-bash-eabVl6/proj connectionID=c83bfabd-3b57-4bb9-9147-d167db6366ef
+macos | opencode-e2e (bash) | RESULT macOS-bash factory_sync_second_start = {"rc":0,"err":null,"ms":51,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"45efd2c6cc4907e5ce481b6581f1973aa86613c1\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":13.19}\n","runtime":"bun"}
+macos | rtk-oss asset (bash) | rtk-oss-aarch64-apple-darwin.tar.gz: OK
+macos | rtk-oss asset (bash) | rtk 1.3.0
+macos | rtk-oss asset (bash) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+windows | sync-probe (bash) | SELF-TEST PASS
+windows | sync-probe (bash) | {"mode":"check","ok":true,"problems":[]}
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 89
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 96
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 88
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 91
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 96
+windows | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":true,"sha256":"6612d9c94c2da8d2544e1188348fc7baf717ffff1bacde51929a166404a41ffc","matchesLF":false}
+windows | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+windows | sync-probe (pwsh) | SELF-TEST PASS
+windows | sync-probe (pwsh) | {"mode":"check","ok":true,"problems":[]}
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 99
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 97
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 124
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 100
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 95
+windows | sync-probe (pwsh) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":true,"sha256":"6612d9c94c2da8d2544e1188348fc7baf717ffff1bacde51929a166404a41ffc","matchesLF":false}
+windows | sync-probe (pwsh) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+windows | claude-e2e (bash) | RESULT Windows-bash claude_version = 2.1.336 (Claude Code)
+windows | claude-e2e (bash) | RESULT Windows-bash validate_rc = 0
+windows | claude-e2e (bash) | RESULT Windows-bash mkt_add_local_ok = true
+windows | claude-e2e (bash) | RESULT Windows-bash committed_settings_still_relative = true
+windows | claude-e2e (bash) | RESULT Windows-bash install_ok = true
+windows | claude-e2e (bash) | RESULT Windows-bash install_deps = + 2 dependencies: caveman, ponytail
+windows | claude-e2e (bash) | RESULT Windows-bash list_has_caveman_project = true
+windows | claude-e2e (bash) | RESULT Windows-bash list_has_ponytail_project = true
+windows | claude-e2e (bash) | RESULT Windows-bash list_read_in_place = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_agents_dir_ignored = true
+windows | claude-e2e (bash) | RESULT Windows-bash pinned_shas = {"opencode-agents@opencode-agents":"793ccff4a61a","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+windows | claude-e2e (bash) | RESULT Windows-bash default_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (bash) | RESULT Windows-bash default_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-bash-7GIKXU\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","C:\\Users\\runneradmin\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash default_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-bash-7GIKXU/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-bash-7GIKXU\\home\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash default_api_requests = 6
+windows | claude-e2e (bash) | RESULT Windows-bash default_ctx_exec_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_ctx_shell_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_agent_body_path = D:/a/_temp/cc-Windows-bash-7GIKXU/proj/.factory/agents/canon.md
+windows | claude-e2e (bash) | RESULT Windows-bash default_agent_listed_namespaced = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (bash) | RESULT Windows-bash default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (bash) | RESULT Windows-bash claude_where = ["C:\\npm\\prefix\\claude","C:\\npm\\prefix\\claude.cmd"]
+windows | claude-e2e (bash) | RESULT Windows-bash nogit_bash_on_path = C:\Windows\System32\bash.exe
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-bash-7GIKXU\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Users\\runneradmin\\bin","C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64","C:\\Program Files\\MongoDB\\Server\\7.0\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-bash-7GIKXU/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-bash-7GIKXU\\home\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_api_requests = 6
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ctx_exec_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ctx_shell_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_agent_body_path = D:/a/_temp/cc-Windows-bash-7GIKXU/proj/.factory/agents/canon.md
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_agent_listed_namespaced = true
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_list_ms_cold = 28825
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✔ Connected
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_line = plugin:opencode-agents:codegraph-cmd: cmd /c npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✔ Connected
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_list_ms_warm = 1903
+windows | claude-e2e (bash) | RESULT Windows-bash rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh claude_version = 2.1.336 (Claude Code)
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh validate_rc = 0
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mkt_add_local_ok = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh committed_settings_still_relative = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh install_ok = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh install_deps = + 2 dependencies: caveman, ponytail
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh list_has_caveman_project = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh list_has_ponytail_project = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh list_read_in_place = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_agents_dir_ignored = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh pinned_shas = {"opencode-agents@opencode-agents":"a3290fa85b81","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-pwsh-BdRg71\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","PATH_HEAD":["C:\\Program Files\\PowerShell\\7","C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64","C:\\Program Files\\MongoDB\\Server\\7.0\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-pwsh-BdRg71/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-pwsh-BdRg71\\home\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_api_requests = 6
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ctx_exec_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ctx_shell_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_agent_body_path = D:/a/_temp/cc-Windows-pwsh-BdRg71/proj/.factory/agents/canon.md
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_agent_listed_namespaced = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh claude_where = ["C:\\npm\\prefix\\claude","C:\\npm\\prefix\\claude.cmd"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogit_bash_on_path = C:\Windows\System32\bash.exe
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-pwsh-BdRg71\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","PATH_HEAD":["C:\\Program Files\\PowerShell\\7","C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64","C:\\Program Files\\MongoDB\\Server\\7.0\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-pwsh-BdRg71/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-pwsh-BdRg71\\home\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_api_requests = 6
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ctx_exec_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ctx_shell_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_agent_body_path = D:/a/_temp/cc-Windows-pwsh-BdRg71/proj/.factory/agents/canon.md
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_agent_listed_namespaced = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_list_ms_cold = 2553
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - × Failed to connect — CONNECTION_CLOSED: Connection closed
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_line = plugin:opencode-agents:codegraph-cmd: cmd /c npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - × Failed to connect — CONNECTION_CLOSED: Connection closed
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_list_ms_warm = 2625
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+windows | opencode-e2e (bash) | RESULT Windows-bash opencode_version = opencode v2.4.4
+windows | opencode-e2e (bash) | RESULT Windows-bash legacy_mcp_normalized = true
+windows | opencode-e2e (bash) | RESULT Windows-bash legacy_plugin_key_normalized = true
+windows | opencode-e2e (bash) | RESULT Windows-bash config_order = ["D:\\\\a\\\\_temp\\\\oc-Windows-bash-I8foGB\\\\home\\\\.config\\\\opencode","D:\\\\a\\\\_temp\\\\oc-Windows-bash-I8foGB\\\\proj\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-bash-I8foGB\\\\proj\\\\.opencode\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-bash-I8foGB\\\\proj\\\\.opencode"]
+windows | opencode-e2e (bash) | RESULT Windows-bash agents_rc = 0
+windows | opencode-e2e (bash) | RESULT Windows-bash prec_winner = prec-from-dot
+windows | opencode-e2e (bash) | RESULT Windows-bash synced_agent_count = 4
+windows | opencode-e2e (bash) | RESULT Windows-bash factory_sync_plugin = {"rc":0,"err":null,"ms":89,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"45efd2c6cc4907e5ce481b6581f1973aa86613c1\",\"written\":29,\"unchanged\":0,\"modified\":[],\"manifestWritten\":true,\"internalMs\":38.83}\n","runtime":"bun"}
+windows | opencode-e2e (bash) | RESULT Windows-bash mcp_marker-legacy.log = spawned win32 2026-12-04T15:25:40.462Z
+windows | opencode-e2e (bash) | RESULT Windows-bash mcp_marker-v2.log = spawned win32 2026-12-04T15:25:40.462Z
+windows | opencode-e2e (bash) | RESULT Windows-bash log = level=INFO run=6326a7f4 msg="loading plugin" id="D:\\a\\_temp\\oc-Windows-bash-I8foGB\\proj\\.opencode\\plugins\\factory-sync.js" entrypoint=file:///D:/a/_temp/oc-Windows-bash-I8foGB/proj/.opencode/plugins/factory-sync.js http.span=188 role=server
+windows | opencode-e2e (bash) | RESULT Windows-bash factory_sync_second_start = {"rc":0,"err":null,"ms":83,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"45efd2c6cc4907e5ce481b6581f1973aa86613c1\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":31.94}\n","runtime":"bun"}
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh opencode_version = opencode v2.4.4
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh legacy_mcp_normalized = true
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh legacy_plugin_key_normalized = true
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh config_order = ["D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-LBLeKl\\\\home\\\\.config\\\\opencode","D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-LBLeKl\\\\proj\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-LBLeKl\\\\proj\\\\.opencode\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-LBLeKl\\\\proj\\\\.opencode"]
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh agents_rc = 0
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh prec_winner = prec-from-dot
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh synced_agent_count = 4
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh factory_sync_plugin = {"rc":0,"err":null,"ms":103,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"45efd2c6cc4907e5ce481b6581f1973aa86613c1\",\"written\":29,\"unchanged\":0,\"modified\":[],\"manifestWritten\":true,\"internalMs\":52.96}\n","runtime":"bun"}
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh mcp_marker-legacy.log = spawned win32 2026-12-04T15:25:51.279Z
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh mcp_marker-v2.log = spawned win32 2026-12-04T15:25:51.279Z
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh log = level=INFO run=6f36c776 msg="loading plugin" id="D:\\a\\_temp\\oc-Windows-pwsh-LBLeKl\\proj\\.opencode\\plugins\\factory-sync.js" entrypoint=file:///D:/a/_temp/oc-Windows-pwsh-LBLeKl/proj/.opencode/plugins/factory-sync.js http.span=232 role=server
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh factory_sync_second_start = {"rc":0,"err":null,"ms":108,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"45efd2c6cc4907e5ce481b6581f1973aa86613c1\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":46.2}\n","runtime":"bun"}
+windows | rtk-oss asset (bash) | rtk-oss-x86_64-pc-windows-msvc.zip: OK
+windows | rtk-oss asset (bash) | rtk 1.3.0
+windows | rtk-oss asset (bash) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+windows | rtk-oss hook + guard (pwsh) | rtk 1.3.0
+windows | rtk-oss hook + guard (pwsh) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+windows | rtk-oss hook + guard (pwsh) | GUARD_IN_PWSH_ERROR: Could not find a part of the path 'D:\dev\null'.
+windows | winget rtk (pwsh) | No package found matching input criteria.
+windows | winget rtk (pwsh) | Found rtk [rtk-ai.rtk]
+windows | winget rtk (pwsh) | Found rtk [rtk-ai.rtk] Version 1.2.0
+windows | winget rtk (pwsh) | install rc=0
+windows | winget rtk (pwsh) | rtk 1.2.0
+windows | direnv pwsh hook (pwsh) | ^[[31mdirenv: error couldn't find a configuration directory for direnv^[[0m
+windows | direnv pwsh hook (pwsh) | allow rc=1
+windows | direnv pwsh hook (pwsh) | ^[[31mdirenv: error couldn't find a configuration directory for direnv^[[0m
+
+## run 2: https://github.com/manuelcorvalan/agents/actions/runs/47365021131
+windows | sync-probe (bash) | SELF-TEST PASS
+windows | sync-probe (bash) | {"mode":"check","ok":true,"problems":[]}
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 102
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 93
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 96
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 94
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 92
+windows | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":true,"sha256":"6612d9c94c2da8d2544e1188348fc7baf717ffff1bacde51929a166404a41ffc","matchesLF":false}
+windows | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+windows | sync-probe (pwsh) | SELF-TEST PASS
+windows | sync-probe (pwsh) | {"mode":"check","ok":true,"problems":[]}
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 121
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 114
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 109
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 108
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 104
+windows | sync-probe (pwsh) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":true,"sha256":"6612d9c94c2da8d2544e1188348fc7baf717ffff1bacde51929a166404a41ffc","matchesLF":false}
+windows | sync-probe (pwsh) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+windows | claude-e2e (bash) | RESULT Windows-bash claude_version = 2.1.336 (Claude Code)
+windows | claude-e2e (bash) | RESULT Windows-bash validate_rc = 0
+windows | claude-e2e (bash) | RESULT Windows-bash mkt_add_local_ok = true
+windows | claude-e2e (bash) | RESULT Windows-bash committed_settings_still_relative = true
+windows | claude-e2e (bash) | RESULT Windows-bash install_ok = true
+windows | claude-e2e (bash) | RESULT Windows-bash install_deps = + 2 dependencies: caveman, ponytail
+windows | claude-e2e (bash) | RESULT Windows-bash list_has_caveman_project = true
+windows | claude-e2e (bash) | RESULT Windows-bash list_has_ponytail_project = true
+windows | claude-e2e (bash) | RESULT Windows-bash list_read_in_place = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_agents_dir_ignored = true
+windows | claude-e2e (bash) | RESULT Windows-bash pinned_shas = {"opencode-agents@opencode-agents":"e48d6611f92a","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+windows | claude-e2e (bash) | RESULT Windows-bash default_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (bash) | RESULT Windows-bash default_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-bash-2Vh5mO\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","C:\\Users\\runneradmin\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash default_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-bash-2Vh5mO/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-bash-2Vh5mO\\home\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash default_api_requests = 6
+windows | claude-e2e (bash) | RESULT Windows-bash default_ctx_exec_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_ctx_shell_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_agent_body_path = D:/a/_temp/cc-Windows-bash-2Vh5mO/proj/.factory/agents/canon.md
+windows | claude-e2e (bash) | RESULT Windows-bash default_agent_listed_namespaced = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (bash) | RESULT Windows-bash default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (bash) | RESULT Windows-bash claude_where = ["C:\\npm\\prefix\\claude","C:\\npm\\prefix\\claude.cmd"]
+windows | claude-e2e (bash) | RESULT Windows-bash nogit_bash_on_path = C:\Windows\System32\bash.exe
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-bash-2Vh5mO\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Users\\runneradmin\\bin","C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64","C:\\Program Files\\MongoDB\\Server\\7.0\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-bash-2Vh5mO/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-bash-2Vh5mO\\home\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_api_requests = 6
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ctx_exec_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ctx_shell_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_agent_body_path = D:/a/_temp/cc-Windows-bash-2Vh5mO/proj/.factory/agents/canon.md
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_agent_listed_namespaced = true
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-bash-2Vh5mO\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","C:\\Users\\runneradmin\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-bash-2Vh5mO/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-bash-2Vh5mO\\home\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_api_requests = 6
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_ctx_exec_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_ctx_shell_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_agent_body_path = D:/a/_temp/cc-Windows-bash-2Vh5mO/proj/.factory/agents/canon.md
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_agent_listed_namespaced = true
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_list_ms_cold = 2875
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✘ Failed to connect — CONNECTION_CLOSED: Connection closed
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_line = plugin:opencode-agents:codegraph-cmd: cmd /c npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✘ Failed to connect — CONNECTION_CLOSED: Connection closed
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_list_ms_warm = 2848
+windows | claude-e2e (bash) | RESULT Windows-bash rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh claude_version = 2.1.336 (Claude Code)
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh validate_rc = 0
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mkt_add_local_ok = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh committed_settings_still_relative = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh install_ok = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh install_deps = + 2 dependencies: caveman, ponytail
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh list_has_caveman_project = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh list_has_ponytail_project = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh list_read_in_place = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_agents_dir_ignored = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh pinned_shas = {"opencode-agents@opencode-agents":"604749b0097c","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-pwsh-JNF0fO\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","PATH_HEAD":["C:\\Program Files\\PowerShell\\7","C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64","C:\\Program Files\\MongoDB\\Server\\7.0\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-pwsh-JNF0fO/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-pwsh-JNF0fO\\home\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_api_requests = 6
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ctx_exec_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ctx_shell_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_agent_body_path = D:/a/_temp/cc-Windows-pwsh-JNF0fO/proj/.factory/agents/canon.md
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_agent_listed_namespaced = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh claude_where = ["C:\\npm\\prefix\\claude","C:\\npm\\prefix\\claude.cmd"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogit_bash_on_path = C:\Windows\System32\bash.exe
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-pwsh-JNF0fO\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","PATH_HEAD":["C:\\Program Files\\PowerShell\\7","C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64","C:\\Program Files\\MongoDB\\Server\\7.0\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-pwsh-JNF0fO/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-pwsh-JNF0fO\\home\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_api_requests = 6
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ctx_exec_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ctx_shell_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_agent_body_path = D:/a/_temp/cc-Windows-pwsh-JNF0fO/proj/.factory/agents/canon.md
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_agent_listed_namespaced = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-pwsh-JNF0fO\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","PATH_HEAD":["C:\\Program Files\\PowerShell\\7","C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64","C:\\Program Files\\MongoDB\\Server\\7.0\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-pwsh-JNF0fO/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-pwsh-JNF0fO\\home\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_api_requests = 6
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_ctx_exec_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_ctx_shell_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_agent_body_path = D:/a/_temp/cc-Windows-pwsh-JNF0fO/proj/.factory/agents/canon.md
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_agent_listed_namespaced = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_list_ms_cold = 2974
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - × Failed to connect — CONNECTION_CLOSED: Connection closed
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_line = plugin:opencode-agents:codegraph-cmd: cmd /c npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - × Failed to connect — CONNECTION_CLOSED: Connection closed
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_list_ms_warm = 2946
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+windows | codegraph MCP stderr probe (bash) | SPAWN_ERROR ENOENT spawn npx ENOENT
+windows | codegraph MCP stderr probe (pwsh) | SPAWN_ERROR ENOENT spawn npx ENOENT
+windows | codegraph MCP stderr probe (pwsh) | MCP_INIT_OK_MS 23602 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"codegraph","title":"CodeGraph","version":"1.6
+windows | opencode-e2e (bash) | RESULT Windows-bash opencode_version = opencode v2.4.4
+windows | opencode-e2e (bash) | RESULT Windows-bash legacy_mcp_normalized = true
+windows | opencode-e2e (bash) | RESULT Windows-bash legacy_plugin_key_normalized = true
+windows | opencode-e2e (bash) | RESULT Windows-bash config_order = ["D:\\\\a\\\\_temp\\\\oc-Windows-bash-PRxjMz\\\\home\\\\.config\\\\opencode","D:\\\\a\\\\_temp\\\\oc-Windows-bash-PRxjMz\\\\proj\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-bash-PRxjMz\\\\proj\\\\.opencode\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-bash-PRxjMz\\\\proj\\\\.opencode"]
+windows | opencode-e2e (bash) | RESULT Windows-bash agents_rc = 0
+windows | opencode-e2e (bash) | RESULT Windows-bash prec_winner = prec-from-dot
+windows | opencode-e2e (bash) | RESULT Windows-bash synced_agent_count = 4
+windows | opencode-e2e (bash) | RESULT Windows-bash factory_sync_plugin = {"rc":0,"err":null,"ms":105,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"1770dfc5819e9c1cf5ee274eda6704f50793c252\",\"written\":29,\"unchanged\":0,\"modified\":[],\"manifestWritten\":true,\"internalMs\":44.62}\n","runtime":"bun"}
+windows | opencode-e2e (bash) | RESULT Windows-bash mcp_marker-legacy.log = spawned win32 2026-12-04T15:29:42.490Z
+windows | opencode-e2e (bash) | RESULT Windows-bash mcp_marker-v2.log = spawned win32 2026-12-04T15:29:42.485Z
+windows | opencode-e2e (bash) | RESULT Windows-bash log = level=INFO run=adbf87c4 msg="loading plugin" id="D:\\a\\_temp\\oc-Windows-bash-PRxjMz\\proj\\.opencode\\plugins\\factory-sync.js" entrypoint=file:///D:/a/_temp/oc-Windows-bash-PRxjMz/proj/.opencode/plugins/factory-sync.js http.span=216 role=server
+windows | opencode-e2e (bash) | RESULT Windows-bash factory_sync_second_start = {"rc":0,"err":null,"ms":102,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"1770dfc5819e9c1cf5ee274eda6704f50793c252\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":40.5}\n","runtime":"bun"}
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh opencode_version = opencode v2.4.4
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh legacy_mcp_normalized = true
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh legacy_plugin_key_normalized = true
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh config_order = ["D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-grrJdj\\\\home\\\\.config\\\\opencode","D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-grrJdj\\\\proj\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-grrJdj\\\\proj\\\\.opencode\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-grrJdj\\\\proj\\\\.opencode"]
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh agents_rc = 0
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh prec_winner = prec-from-dot
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh synced_agent_count = 4
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh factory_sync_plugin = {"rc":0,"err":null,"ms":115,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"1770dfc5819e9c1cf5ee274eda6704f50793c252\",\"written\":29,\"unchanged\":0,\"modified\":[],\"manifestWritten\":true,\"internalMs\":55.24}\n","runtime":"bun"}
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh mcp_marker-legacy.log = spawned win32 2026-12-04T15:29:55.580Z
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh mcp_marker-v2.log = spawned win32 2026-12-04T15:29:55.583Z
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh log = level=INFO run=9815c5b5 msg="loading plugin" id="D:\\a\\_temp\\oc-Windows-pwsh-grrJdj\\proj\\.opencode\\plugins\\factory-sync.js" entrypoint=file:///D:/a/_temp/oc-Windows-pwsh-grrJdj/proj/.opencode/plugins/factory-sync.js http.span=247 role=server
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh factory_sync_second_start = {"rc":0,"err":null,"ms":109,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"1770dfc5819e9c1cf5ee274eda6704f50793c252\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":47.93}\n","runtime":"bun"}
+windows | rtk-oss asset (bash) | rtk-oss-x86_64-pc-windows-msvc.zip: OK
+windows | rtk-oss asset (bash) | rtk 1.3.0
+windows | rtk-oss asset (bash) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+windows | rtk-oss hook + guard (pwsh) | rtk 1.3.0
+windows | rtk-oss hook + guard (pwsh) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+windows | rtk-oss hook + guard (pwsh) | GUARD_IN_PWSH_ERROR: Could not find a part of the path 'D:\dev\null'.
+windows | winget rtk (pwsh) | No package found matching input criteria.
+windows | winget rtk (pwsh) | Found rtk [rtk-ai.rtk]
+windows | winget rtk (pwsh) | Found rtk [rtk-ai.rtk] Version 1.2.0
+windows | winget rtk (pwsh) | install rc=0
+windows | winget rtk (pwsh) | rtk 1.2.0
+windows | direnv pwsh hook (pwsh) | ^[[31mdirenv: error couldn't find a cache directory for direnv^[[0m
+windows | direnv pwsh hook (pwsh) | allow rc=1
+windows | direnv pwsh hook (pwsh) | ^[[31mdirenv: error couldn't find a cache directory for direnv^[[0m
+macos | sync-probe (bash) | SELF-TEST PASS
+macos | sync-probe (bash) | {"mode":"check","ok":true,"problems":[]}
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 76
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 63
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 71
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 67
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 92
+macos | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+macos | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+macos | claude-e2e (bash) | RESULT macOS-bash claude_version = 2.1.336 (Claude Code)
+macos | claude-e2e (bash) | RESULT macOS-bash validate_rc = 0
+macos | claude-e2e (bash) | RESULT macOS-bash mkt_add_local_ok = true
+macos | claude-e2e (bash) | RESULT macOS-bash committed_settings_still_relative = true
+macos | claude-e2e (bash) | RESULT macOS-bash install_ok = true
+macos | claude-e2e (bash) | RESULT macOS-bash install_deps = + 2 dependencies: caveman, ponytail
+macos | claude-e2e (bash) | RESULT macOS-bash list_has_caveman_project = true
+macos | claude-e2e (bash) | RESULT macOS-bash list_has_ponytail_project = true
+macos | claude-e2e (bash) | RESULT macOS-bash list_read_in_place = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_agents_dir_ignored = true
+macos | claude-e2e (bash) | RESULT macOS-bash pinned_shas = {"opencode-agents@opencode-agents":"d06007dd1748","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+macos | claude-e2e (bash) | RESULT macOS-bash default_hook_markers = ["ss-exec","ss-shell"]
+macos | claude-e2e (bash) | RESULT macOS-bash default_ss-exec_env = {"root":"/Users/runner/work/_temp/cc-macOS-bash-HU55XK/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/Users/runner/hostedtoolcache/node/22.23.5/arm64/bin","/opt/homebrew/opt/rustup/bin","/opt/homebrew/lib/ruby/gems/3.4.0/bin"]}
+macos | claude-e2e (bash) | RESULT macOS-bash default_ss-shell_env = {"root":"/Users/runner/work/_temp/cc-macOS-bash-HU55XK/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/Users/runner/hostedtoolcache/node/22.23.5/arm64/bin","/opt/homebrew/opt/rustup/bin","/opt/homebrew/lib/ruby/gems/3.4.0/bin"]}
+macos | claude-e2e (bash) | RESULT macOS-bash default_api_requests = 6
+macos | claude-e2e (bash) | RESULT macOS-bash default_ctx_exec_in_request = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_ctx_shell_in_request = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_agent_body_path = /Users/runner/work/_temp/cc-macOS-bash-HU55XK/proj/.factory/agents/canon.md
+macos | claude-e2e (bash) | RESULT macOS-bash default_agent_listed_namespaced = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+macos | claude-e2e (bash) | RESULT macOS-bash default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.sh"]
+macos | claude-e2e (bash) | RESULT macOS-bash mcp_list_ms_cold = 1240
+macos | claude-e2e (bash) | RESULT macOS-bash mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✘ Failed to connect — CONNECTION_CLOSED: Connection closed
+macos | claude-e2e (bash) | RESULT macOS-bash mcp_list_ms_warm = 1312
+macos | claude-e2e (bash) | RESULT macOS-bash rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+macos | codegraph MCP stderr probe (bash) | MCP_INIT_OK_MS 5782 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"codegraph","title":"CodeGraph","version":"1.6
+macos | opencode-e2e (bash) | RESULT macOS-bash opencode_version = opencode v2.4.4
+macos | opencode-e2e (bash) | RESULT macOS-bash legacy_mcp_normalized = true
+macos | opencode-e2e (bash) | RESULT macOS-bash legacy_plugin_key_normalized = true
+macos | opencode-e2e (bash) | RESULT macOS-bash config_order = ["<T>/home/.config/opencode","<T>/proj/opencode.json","<T>/proj/.opencode/opencode.json","<T>/proj/.opencode"]
+macos | opencode-e2e (bash) | RESULT macOS-bash agents_rc = 0
+macos | opencode-e2e (bash) | RESULT macOS-bash prec_winner = prec-from-dot
+macos | opencode-e2e (bash) | RESULT macOS-bash synced_agent_count = 4
+macos | opencode-e2e (bash) | RESULT macOS-bash factory_sync_plugin = {"rc":0,"err":null,"ms":89,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"1770dfc5819e9c1cf5ee274eda6704f50793c252\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":32.6}\n","runtime":"bun"}
+macos | opencode-e2e (bash) | RESULT macOS-bash mcp_marker-legacy.log = spawned darwin 2026-12-04T15:28:11.607Z
+macos | opencode-e2e (bash) | RESULT macOS-bash mcp_marker-v2.log = spawned darwin 2026-12-04T15:28:11.619Z
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=INFO run=62835b35 msg="loading plugin" id=/Users/runner/work/_temp/oc-macOS-bash-kVOE4B/proj/.opencode/plugins/factory-sync.js entrypoint=file:///Users/runner/work/_temp/oc-macOS-bash-kVOE4B/proj/.opencode/plugins/factory-sync.js http.span=177 role=serve
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=INFO run=fdf820a3 msg="loading plugin" id=/Users/runner/work/_temp/oc-macOS-bash-kVOE4B/proj/.opencode/plugins/factory-sync.js entrypoint=file:///Users/runner/work/_temp/oc-macOS-bash-kVOE4B/proj/.opencode/plugins/factory-sync.js http.span=115 role=serve
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=WARN run=fdf820a3 message="failed to list MCP tools" server=legacy error="Connection closed" http.span=1718 role=server server=legacy directory=/Users/runner/work/_temp/oc-macOS-bash-kVOE4B/proj connectionID=11aff3e9-52ba-4242-b586-e054772a041d
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=WARN run=fdf820a3 message="mcp connect failed" server=legacy status.status=failed status.error="Connection closed" http.span=1719 role=server server=legacy directory=/Users/runner/work/_temp/oc-macOS-bash-kVOE4B/proj connectionID=11aff3e9-52ba-4242-b586-
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=WARN run=fdf820a3 message="mcp transport error" server=marker error="MCP server process exited" http.span=2713 role=server server=marker directory=/Users/runner/work/_temp/oc-macOS-bash-kVOE4B/proj connectionID=d9fc5a27-d076-4f93-99b2-c8c14a8291d8
+macos | opencode-e2e (bash) | RESULT macOS-bash factory_sync_second_start = {"rc":0,"err":null,"ms":58,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"1770dfc5819e9c1cf5ee274eda6704f50793c252\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":15.18}\n","runtime":"bun"}
+macos | rtk-oss asset (bash) | rtk-oss-aarch64-apple-darwin.tar.gz: OK
+macos | rtk-oss asset (bash) | rtk 1.3.0
+macos | rtk-oss asset (bash) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+ubuntu | sync-probe (bash) | SELF-TEST PASS
+ubuntu | sync-probe (bash) | {"mode":"check","ok":true,"problems":[]}
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 35
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 30
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 29
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 29
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 31
+ubuntu | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+ubuntu | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash claude_version = 2.1.336 (Claude Code)
+ubuntu | claude-e2e (bash) | RESULT Linux-bash validate_rc = 0
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mkt_add_local_ok = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash committed_settings_still_relative = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash install_ok = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash install_deps = + 2 dependencies: caveman, ponytail
+ubuntu | claude-e2e (bash) | RESULT Linux-bash list_has_caveman_project = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash list_has_ponytail_project = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash list_read_in_place = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_agents_dir_ignored = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash pinned_shas = {"opencode-agents@opencode-agents":"8ea2d9989dcb","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_hook_markers = ["ss-exec","ss-shell"]
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ss-exec_env = {"root":"/home/runner/work/_temp/cc-Linux-bash-2bqkag/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/opt/hostedtoolcache/node/22.23.5/x64/bin","/snap/bin","/home/runner/.local/bin"]}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ss-shell_env = {"root":"/home/runner/work/_temp/cc-Linux-bash-2bqkag/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/opt/hostedtoolcache/node/22.23.5/x64/bin","/snap/bin","/home/runner/.local/bin"]}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_api_requests = 6
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ctx_exec_in_request = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ctx_shell_in_request = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_agent_body_path = /home/runner/work/_temp/cc-Linux-bash-2bqkag/proj/.factory/agents/canon.md
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_agent_listed_namespaced = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.sh"]
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mcp_list_ms_cold = 752
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✘ Failed to connect — CONNECTION_CLOSED: Connection closed
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mcp_list_ms_warm = 749
+ubuntu | claude-e2e (bash) | RESULT Linux-bash rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+ubuntu | codegraph MCP stderr probe (bash) | MCP_INIT_OK_MS 2418 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"codegraph","title":"CodeGraph","version":"1.6
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash opencode_version = opencode v2.4.4
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash legacy_mcp_normalized = true
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash legacy_plugin_key_normalized = true
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash config_order = ["<T>/home/.config/opencode","<T>/proj/opencode.json","<T>/proj/.opencode/opencode.json","<T>/proj/.opencode"]
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash agents_rc = 0
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash prec_winner = prec-from-dot
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash synced_agent_count = 4
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash factory_sync_plugin = {"rc":0,"err":null,"ms":31,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"1770dfc5819e9c1cf5ee274eda6704f50793c252\",\"written\":29,\"unchanged\":0,\"modified\":[],\"manifestWritten\":true,\"internalMs\":6.06}\n","runtime":"bun"}
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash mcp_marker-legacy.log = spawned linux 2026-12-04T15:28:09.407Z
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash mcp_marker-v2.log = spawned linux 2026-12-04T15:28:09.407Z
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=INFO run=f587bd49 msg="loading plugin" id=/home/runner/work/_temp/oc-Linux-bash-dx3SVm/proj/.opencode/plugins/factory-sync.js entrypoint=file:///home/runner/work/_temp/oc-Linux-bash-dx3SVm/proj/.opencode/plugins/factory-sync.js http.span=81 role=server
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=INFO run=5fb50dce msg="loading plugin" id=/home/runner/work/_temp/oc-Linux-bash-dx3SVm/proj/.opencode/plugins/factory-sync.js entrypoint=file:///home/runner/work/_temp/oc-Linux-bash-dx3SVm/proj/.opencode/plugins/factory-sync.js http.span=65 role=server
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=INFO run=5fb50dce message="mcp connected" server=marker tools=0 http.span=1004 role=server server=marker directory=/home/runner/work/_temp/oc-Linux-bash-dx3SVm/proj connectionID=fc0f2e21-693f-42d6-80fc-7c8b4205fb4f
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=INFO run=5fb50dce message="mcp connected" server=legacy tools=0 http.span=1004 role=server server=legacy directory=/home/runner/work/_temp/oc-Linux-bash-dx3SVm/proj connectionID=1d06063b-186e-48c3-b818-0379c8f7645e
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash factory_sync_second_start = {"rc":0,"err":null,"ms":31,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"1770dfc5819e9c1cf5ee274eda6704f50793c252\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":5.43}\n","runtime":"bun"}
+ubuntu | rtk-oss asset (bash) | rtk-oss-x86_64-unknown-linux-musl.tar.gz: OK
+ubuntu | rtk-oss asset (bash) | rtk 1.3.0
+ubuntu | rtk-oss asset (bash) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+
+## run 3: https://github.com/manuelcorvalan/agents/actions/runs/47365781130
+ubuntu | sync-probe (bash) | SELF-TEST PASS
+ubuntu | sync-probe (bash) | {"mode":"check","ok":true,"problems":[]}
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 30
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 30
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 31
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 30
+ubuntu | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 35
+ubuntu | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+ubuntu | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash claude_version = 2.1.336 (Claude Code)
+ubuntu | claude-e2e (bash) | RESULT Linux-bash validate_rc = 0
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mkt_add_local_ok = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash committed_settings_still_relative = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash install_ok = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash install_deps = + 2 dependencies: caveman, ponytail
+ubuntu | claude-e2e (bash) | RESULT Linux-bash list_has_caveman_project = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash list_has_ponytail_project = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash list_read_in_place = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_agents_dir_ignored = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash pinned_shas = {"opencode-agents@opencode-agents":"a27ead1199f8","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_hook_markers = ["ss-exec","ss-shell"]
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ss-exec_env = {"root":"/home/runner/work/_temp/cc-Linux-bash-1lWZ8r/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/opt/hostedtoolcache/node/22.23.5/x64/bin","/snap/bin","/home/runner/.local/bin"]}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ss-shell_env = {"root":"/home/runner/work/_temp/cc-Linux-bash-1lWZ8r/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/opt/hostedtoolcache/node/22.23.5/x64/bin","/snap/bin","/home/runner/.local/bin"]}
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_api_requests = 6
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ctx_exec_in_request = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ctx_shell_in_request = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_agent_body_path = /home/runner/work/_temp/cc-Linux-bash-1lWZ8r/proj/.factory/agents/canon.md
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_agent_listed_namespaced = true
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+ubuntu | claude-e2e (bash) | RESULT Linux-bash default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.sh"]
+ubuntu | claude-e2e (bash) | MCP_INIT_TIMEOUT_MS 120102
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mcp_diag = MCP_INIT_TIMEOUT_MS 120102 sh: 1: codegraph: not found 
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mcp_list_ms_cold = 851
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✘ Failed to connect — CONNECTION_CLOSED: Connection closed
+ubuntu | claude-e2e (bash) | RESULT Linux-bash mcp_list_ms_warm = 806
+ubuntu | claude-e2e (bash) | RESULT Linux-bash rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+ubuntu | codegraph MCP stderr probe (bash) | MCP_INIT_OK_MS 2582 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"codegraph","title":"CodeGraph","version":"1.6
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash opencode_version = opencode v2.4.4
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash legacy_mcp_normalized = true
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash legacy_plugin_key_normalized = true
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash config_order = ["<T>/home/.config/opencode","<T>/proj/opencode.json","<T>/proj/.opencode/opencode.json","<T>/proj/.opencode"]
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash agents_rc = 0
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash prec_winner = prec-from-dot
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash synced_agent_count = 4
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash factory_sync_plugin = {"rc":0,"err":null,"ms":32,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"3f0312a4243cfcfb2d943ae78d86989b62430443\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":6.2}\n","runtime":"bun"}
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash mcp_marker-legacy.log = spawned linux 2026-12-04T15:34:06.122Z
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash mcp_marker-v2.log = spawned linux 2026-12-04T15:34:06.115Z
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=INFO run=81f37e01 msg="loading plugin" id=/home/runner/work/_temp/oc-Linux-bash-gQ54x4/proj/.opencode/plugins/factory-sync.js entrypoint=file:///home/runner/work/_temp/oc-Linux-bash-gQ54x4/proj/.opencode/plugins/factory-sync.js http.span=78 role=server
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=INFO run=cc82de83 msg="loading plugin" id=/home/runner/work/_temp/oc-Linux-bash-gQ54x4/proj/.opencode/plugins/factory-sync.js entrypoint=file:///home/runner/work/_temp/oc-Linux-bash-gQ54x4/proj/.opencode/plugins/factory-sync.js http.span=74 role=server
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=INFO run=cc82de83 message="mcp connected" server=marker tools=0 http.span=637 role=server server=marker directory=/home/runner/work/_temp/oc-Linux-bash-gQ54x4/proj connectionID=36365872-c7bf-4527-99ef-fbfd84660d28
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=WARN run=cc82de83 message="failed to list MCP tools" server=legacy error="Connection closed" http.span=657 role=server server=legacy directory=/home/runner/work/_temp/oc-Linux-bash-gQ54x4/proj connectionID=f3e4eb04-0e1b-48e7-b9c1-f88e3bf588c2
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash log = level=WARN run=cc82de83 message="mcp connect failed" server=legacy status.status=failed status.error="Connection closed" http.span=657 role=server server=legacy directory=/home/runner/work/_temp/oc-Linux-bash-gQ54x4/proj connectionID=f3e4eb04-0e1b-48e7-b9c1-f8
+ubuntu | opencode-e2e (bash) | RESULT Linux-bash factory_sync_second_start = {"rc":0,"err":null,"ms":31,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"3f0312a4243cfcfb2d943ae78d86989b62430443\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":6.46}\n","runtime":"bun"}
+ubuntu | rtk-oss asset (bash) | rtk-oss-x86_64-unknown-linux-musl.tar.gz: OK
+ubuntu | rtk-oss asset (bash) | rtk 1.3.0
+ubuntu | rtk-oss asset (bash) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+macos | sync-probe (bash) | SELF-TEST PASS
+macos | sync-probe (bash) | {"mode":"check","ok":true,"problems":[]}
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 84
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 75
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 85
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 72
+macos | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 73
+macos | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+macos | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+macos | claude-e2e (bash) | RESULT macOS-bash claude_version = 2.1.336 (Claude Code)
+macos | claude-e2e (bash) | RESULT macOS-bash validate_rc = 0
+macos | claude-e2e (bash) | RESULT macOS-bash mkt_add_local_ok = true
+macos | claude-e2e (bash) | RESULT macOS-bash committed_settings_still_relative = true
+macos | claude-e2e (bash) | RESULT macOS-bash install_ok = true
+macos | claude-e2e (bash) | RESULT macOS-bash install_deps = + 2 dependencies: caveman, ponytail
+macos | claude-e2e (bash) | RESULT macOS-bash list_has_caveman_project = true
+macos | claude-e2e (bash) | RESULT macOS-bash list_has_ponytail_project = true
+macos | claude-e2e (bash) | RESULT macOS-bash list_read_in_place = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_agents_dir_ignored = true
+macos | claude-e2e (bash) | RESULT macOS-bash pinned_shas = {"opencode-agents@opencode-agents":"7cefc18eed5f","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+macos | claude-e2e (bash) | RESULT macOS-bash default_hook_markers = ["ss-exec","ss-shell"]
+macos | claude-e2e (bash) | RESULT macOS-bash default_ss-exec_env = {"root":"/Users/runner/work/_temp/cc-macOS-bash-yiX2Vn/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/Users/runner/hostedtoolcache/node/22.23.5/arm64/bin","/opt/homebrew/opt/rustup/bin","/opt/homebrew/lib/ruby/gems/3.4.0/bin"]}
+macos | claude-e2e (bash) | RESULT macOS-bash default_ss-shell_env = {"root":"/Users/runner/work/_temp/cc-macOS-bash-yiX2Vn/proj/.factory","SHELL":"/bin/bash","PATH_HEAD":["/Users/runner/hostedtoolcache/node/22.23.5/arm64/bin","/opt/homebrew/opt/rustup/bin","/opt/homebrew/lib/ruby/gems/3.4.0/bin"]}
+macos | claude-e2e (bash) | RESULT macOS-bash default_api_requests = 6
+macos | claude-e2e (bash) | RESULT macOS-bash default_ctx_exec_in_request = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_ctx_shell_in_request = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_agent_body_path = /Users/runner/work/_temp/cc-macOS-bash-yiX2Vn/proj/.factory/agents/canon.md
+macos | claude-e2e (bash) | RESULT macOS-bash default_agent_listed_namespaced = true
+macos | claude-e2e (bash) | RESULT macOS-bash default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+macos | claude-e2e (bash) | RESULT macOS-bash default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.sh"]
+macos | claude-e2e (bash) | MCP_INIT_TIMEOUT_MS 120137
+macos | claude-e2e (bash) | RESULT macOS-bash mcp_diag = MCP_INIT_TIMEOUT_MS 120137 sh: codegraph: command not found 
+macos | claude-e2e (bash) | RESULT macOS-bash mcp_list_ms_cold = 3850
+macos | claude-e2e (bash) | RESULT macOS-bash mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✘ Failed to connect — CONNECTION_CLOSED: Connection closed
+macos | claude-e2e (bash) | RESULT macOS-bash mcp_list_ms_warm = 1851
+macos | claude-e2e (bash) | RESULT macOS-bash rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+macos | codegraph MCP stderr probe (bash) | MCP_INIT_OK_MS 6690 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"codegraph","title":"CodeGraph","version":"1.6
+macos | opencode-e2e (bash) | RESULT macOS-bash opencode_version = opencode v2.4.4
+macos | opencode-e2e (bash) | RESULT macOS-bash legacy_mcp_normalized = true
+macos | opencode-e2e (bash) | RESULT macOS-bash legacy_plugin_key_normalized = true
+macos | opencode-e2e (bash) | RESULT macOS-bash config_order = ["<T>/home/.config/opencode","<T>/proj/opencode.json","<T>/proj/.opencode/opencode.json","<T>/proj/.opencode"]
+macos | opencode-e2e (bash) | RESULT macOS-bash agents_rc = 0
+macos | opencode-e2e (bash) | RESULT macOS-bash prec_winner = prec-from-dot
+macos | opencode-e2e (bash) | RESULT macOS-bash synced_agent_count = 4
+macos | opencode-e2e (bash) | RESULT macOS-bash factory_sync_plugin = {"rc":0,"err":null,"ms":204,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"3f0312a4243cfcfb2d943ae78d86989b62430443\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":127.36}\n","runtime":"bun"}
+macos | opencode-e2e (bash) | RESULT macOS-bash mcp_marker-legacy.log = spawned darwin 2026-12-04T15:34:37.307Z
+macos | opencode-e2e (bash) | RESULT macOS-bash mcp_marker-v2.log = spawned darwin 2026-12-04T15:34:37.295Z
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=INFO run=d633be06 msg="loading plugin" id=/Users/runner/work/_temp/oc-macOS-bash-ZwNoDI/proj/.opencode/plugins/factory-sync.js entrypoint=file:///Users/runner/work/_temp/oc-macOS-bash-ZwNoDI/proj/.opencode/plugins/factory-sync.js http.span=250 role=serve
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=INFO run=90aeff03 msg="loading plugin" id=/Users/runner/work/_temp/oc-macOS-bash-ZwNoDI/proj/.opencode/plugins/factory-sync.js entrypoint=file:///Users/runner/work/_temp/oc-macOS-bash-ZwNoDI/proj/.opencode/plugins/factory-sync.js http.span=189 role=serve
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=WARN run=90aeff03 message="failed to list MCP tools" server=marker error="Connection closed" http.span=2622 role=server server=marker directory=/Users/runner/work/_temp/oc-macOS-bash-ZwNoDI/proj connectionID=e3affb2d-e497-41f6-9ea7-ad557b2bf47a
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=WARN run=90aeff03 message="mcp connect failed" server=marker status.status=failed status.error="Connection closed" http.span=2622 role=server server=marker directory=/Users/runner/work/_temp/oc-macOS-bash-ZwNoDI/proj connectionID=e3affb2d-e497-41f6-9ea7-
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=WARN run=90aeff03 message="failed to list MCP tools" server=legacy error="Connection closed" http.span=2623 role=server server=legacy directory=/Users/runner/work/_temp/oc-macOS-bash-ZwNoDI/proj connectionID=a0782db1-c931-4a14-9533-543df07f32c0
+macos | opencode-e2e (bash) | RESULT macOS-bash log = level=WARN run=90aeff03 message="mcp connect failed" server=legacy status.status=failed status.error="Connection closed" http.span=2623 role=server server=legacy directory=/Users/runner/work/_temp/oc-macOS-bash-ZwNoDI/proj connectionID=a0782db1-c931-4a14-9533-
+macos | opencode-e2e (bash) | RESULT macOS-bash factory_sync_second_start = {"rc":0,"err":null,"ms":134,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"3f0312a4243cfcfb2d943ae78d86989b62430443\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":36.11}\n","runtime":"bun"}
+macos | rtk-oss asset (bash) | rtk-oss-aarch64-apple-darwin.tar.gz: OK
+macos | rtk-oss asset (bash) | rtk 1.3.0
+macos | rtk-oss asset (bash) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+windows | sync-probe (bash) | SELF-TEST PASS
+windows | sync-probe (bash) | {"mode":"check","ok":true,"problems":[]}
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 66
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 67
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 71
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 71
+windows | sync-probe (bash) | HOOK_NOOP_WALL_MS bash 70
+windows | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":true,"sha256":"6612d9c94c2da8d2544e1188348fc7baf717ffff1bacde51929a166404a41ffc","matchesLF":false}
+windows | sync-probe (bash) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+windows | sync-probe (pwsh) | SELF-TEST PASS
+windows | sync-probe (pwsh) | {"mode":"check","ok":true,"problems":[]}
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 83
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 74
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 74
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 76
+windows | sync-probe (pwsh) | HOOK_NOOP_WALL_MS pwsh 78
+windows | sync-probe (pwsh) | {"mode":"eol","file":"spike/fixtures/eol/plain.txt","hasCRLF":true,"sha256":"6612d9c94c2da8d2544e1188348fc7baf717ffff1bacde51929a166404a41ffc","matchesLF":false}
+windows | sync-probe (pwsh) | {"mode":"eol","file":"spike/fixtures/eol-lf/plain.txt","hasCRLF":false,"sha256":"e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13","matchesLF":true}
+windows | claude-e2e (bash) | RESULT Windows-bash claude_version = 2.1.336 (Claude Code)
+windows | claude-e2e (bash) | RESULT Windows-bash validate_rc = 0
+windows | claude-e2e (bash) | RESULT Windows-bash mkt_add_local_ok = true
+windows | claude-e2e (bash) | RESULT Windows-bash committed_settings_still_relative = true
+windows | claude-e2e (bash) | RESULT Windows-bash install_ok = true
+windows | claude-e2e (bash) | RESULT Windows-bash install_deps = + 2 dependencies: caveman, ponytail
+windows | claude-e2e (bash) | RESULT Windows-bash list_has_caveman_project = true
+windows | claude-e2e (bash) | RESULT Windows-bash list_has_ponytail_project = true
+windows | claude-e2e (bash) | RESULT Windows-bash list_read_in_place = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_agents_dir_ignored = true
+windows | claude-e2e (bash) | RESULT Windows-bash pinned_shas = {"opencode-agents@opencode-agents":"b69d41608192","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+windows | claude-e2e (bash) | RESULT Windows-bash default_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (bash) | RESULT Windows-bash default_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-bash-1hd6nV\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","C:\\Users\\runneradmin\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash default_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-bash-1hd6nV/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-bash-1hd6nV\\home\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash default_api_requests = 6
+windows | claude-e2e (bash) | RESULT Windows-bash default_ctx_exec_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_ctx_shell_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_agent_body_path = D:/a/_temp/cc-Windows-bash-1hd6nV/proj/.factory/agents/canon.md
+windows | claude-e2e (bash) | RESULT Windows-bash default_agent_listed_namespaced = true
+windows | claude-e2e (bash) | RESULT Windows-bash default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (bash) | RESULT Windows-bash default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (bash) | RESULT Windows-bash claude_where = ["C:\\npm\\prefix\\claude","C:\\npm\\prefix\\claude.cmd"]
+windows | claude-e2e (bash) | RESULT Windows-bash nogit_bash_on_path = C:\Windows\System32\bash.exe
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-bash-1hd6nV\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Users\\runneradmin\\bin","C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64","C:\\Program Files\\MongoDB\\Server\\7.0\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-bash-1hd6nV/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-bash-1hd6nV\\home\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_api_requests = 6
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ctx_exec_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ctx_shell_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_agent_body_path = D:/a/_temp/cc-Windows-bash-1hd6nV/proj/.factory/agents/canon.md
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_agent_listed_namespaced = true
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (bash) | RESULT Windows-bash nogitbash_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-bash-1hd6nV\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","C:\\Users\\runneradmin\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-bash-1hd6nV/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-bash-1hd6nV\\home\\bin"]}
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_api_requests = 6
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_ctx_exec_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_ctx_shell_in_request = true
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_agent_body_path = D:/a/_temp/cc-Windows-bash-1hd6nV/proj/.factory/agents/canon.md
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_agent_listed_namespaced = true
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (bash) | RESULT Windows-bash badbashpath_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (bash) | MCP_INIT_OK_MS 21599 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"codegraph","title":"CodeGraph","version":"1.6
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_diag = MCP_INIT_OK_MS 21599 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"codegraph","title":"CodeGraph","version":"1.6 
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_list_ms_cold = 1437
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✔ Connected
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_line = plugin:opencode-agents:codegraph-cmd: cmd /c npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✔ Connected
+windows | claude-e2e (bash) | RESULT Windows-bash mcp_list_ms_warm = 1386
+windows | claude-e2e (bash) | RESULT Windows-bash rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh claude_version = 2.1.336 (Claude Code)
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh validate_rc = 0
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mkt_add_local_ok = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh committed_settings_still_relative = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh install_ok = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh install_deps = + 2 dependencies: caveman, ponytail
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh list_has_caveman_project = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh list_has_ponytail_project = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh list_read_in_place = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_agents_dir_ignored = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh pinned_shas = {"opencode-agents@opencode-agents":"89e767e3b1a9","caveman@opencode-agents":"41d4d9afb04a","ponytail@opencode-agents":"ebd8654c2c62"}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-pwsh-KRVJH5\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","PATH_HEAD":["C:\\Program Files\\PowerShell\\7","C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64","C:\\Program Files\\MongoDB\\Server\\7.0\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-pwsh-KRVJH5/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-pwsh-KRVJH5\\home\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_api_requests = 6
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ctx_exec_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ctx_shell_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_agent_body_path = D:/a/_temp/cc-Windows-pwsh-KRVJH5/proj/.factory/agents/canon.md
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_agent_listed_namespaced = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh claude_where = ["C:\\npm\\prefix\\claude","C:\\npm\\prefix\\claude.cmd"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogit_bash_on_path = C:\Windows\System32\bash.exe
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-pwsh-KRVJH5\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","PATH_HEAD":["C:\\Program Files\\PowerShell\\7","C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64","C:\\Program Files\\MongoDB\\Server\\7.0\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-pwsh-KRVJH5/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-pwsh-KRVJH5\\home\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_api_requests = 6
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ctx_exec_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ctx_shell_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_agent_body_path = D:/a/_temp/cc-Windows-pwsh-KRVJH5/proj/.factory/agents/canon.md
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_agent_listed_namespaced = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh nogitbash_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_hook_markers = ["ss-exec","ss-shell"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_ss-exec_env = {"root":"D:\\a\\_temp\\cc-Windows-pwsh-KRVJH5\\proj\\.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","PATH_HEAD":["C:\\Program Files\\PowerShell\\7","C:\\hostedtoolcache\\windows\\node\\22.23.5\\x64","C:\\Program Files\\MongoDB\\Server\\7.0\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_ss-shell_env = {"root":"D:/a/_temp/cc-Windows-pwsh-KRVJH5/proj/.factory","SHELL":"C:\\Program Files\\Git\\bin\\bash.exe","MSYSTEM":"UCRT64","PATH_HEAD":["C:\\Program Files\\Git\\ucrt64\\bin","C:\\Program Files\\Git\\usr\\bin","D:\\a\\_temp\\cc-Windows-pwsh-KRVJH5\\home\\bin"]}
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_api_requests = 6
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_ctx_exec_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_ctx_shell_in_request = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_agent_body_path = D:/a/_temp/cc-Windows-pwsh-KRVJH5/proj/.factory/agents/canon.md
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_agent_listed_namespaced = true
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh badbashpath_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.ps1"]
+windows | claude-e2e (pwsh) | MCP_INIT_TIMEOUT_MS 120007
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_diag = MCP_INIT_TIMEOUT_MS 120007 'codegraph' is not recognized as an internal or external command, operable program or batch file. 
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_list_ms_cold = 2013
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - × Failed to connect — CONNECTION_CLOSED: Connection closed
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_line = plugin:opencode-agents:codegraph-cmd: cmd /c npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - × Failed to connect — CONNECTION_CLOSED: Connection closed
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh mcp_list_ms_warm = 2000
+windows | claude-e2e (pwsh) | RESULT Windows-pwsh rtk_guard_missing = {"rc":0,"stdout":"","err":""}
+windows | codegraph MCP stderr probe (bash) | SPAWN_ERROR ENOENT spawn npx ENOENT
+windows | codegraph MCP stderr probe (pwsh) | SPAWN_ERROR ENOENT spawn npx ENOENT
+windows | codegraph MCP stderr probe (pwsh) | MCP_INIT_OK_MS 36533 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"codegraph","title":"CodeGraph","version":"1.6
+windows | opencode-e2e (bash) | RESULT Windows-bash opencode_version = opencode v2.4.4
+windows | opencode-e2e (bash) | RESULT Windows-bash legacy_mcp_normalized = true
+windows | opencode-e2e (bash) | RESULT Windows-bash legacy_plugin_key_normalized = true
+windows | opencode-e2e (bash) | RESULT Windows-bash config_order = ["D:\\\\a\\\\_temp\\\\oc-Windows-bash-es10Jk\\\\home\\\\.config\\\\opencode","D:\\\\a\\\\_temp\\\\oc-Windows-bash-es10Jk\\\\proj\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-bash-es10Jk\\\\proj\\\\.opencode\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-bash-es10Jk\\\\proj\\\\.opencode"]
+windows | opencode-e2e (bash) | RESULT Windows-bash agents_rc = 0
+windows | opencode-e2e (bash) | RESULT Windows-bash prec_winner = prec-from-dot
+windows | opencode-e2e (bash) | RESULT Windows-bash synced_agent_count = 4
+windows | opencode-e2e (bash) | RESULT Windows-bash factory_sync_plugin = {"rc":0,"err":null,"ms":204,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"3f0312a4243cfcfb2d943ae78d86989b62430443\",\"written\":29,\"unchanged\":0,\"modified\":[],\"manifestWritten\":true,\"internalMs\":160.62}\n","runtime":"bun"}
+windows | opencode-e2e (bash) | RESULT Windows-bash mcp_marker-legacy.log = spawned win32 2026-12-04T15:36:51.359Z
+windows | opencode-e2e (bash) | RESULT Windows-bash mcp_marker-v2.log = spawned win32 2026-12-04T15:36:51.359Z
+windows | opencode-e2e (bash) | RESULT Windows-bash log = level=INFO run=e592ad7e msg="loading plugin" id="D:\\a\\_temp\\oc-Windows-bash-es10Jk\\proj\\.opencode\\plugins\\factory-sync.js" entrypoint=file:///D:/a/_temp/oc-Windows-bash-es10Jk/proj/.opencode/plugins/factory-sync.js http.span=144 role=server
+windows | opencode-e2e (bash) | RESULT Windows-bash factory_sync_second_start = {"rc":0,"err":null,"ms":69,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"3f0312a4243cfcfb2d943ae78d86989b62430443\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":26.08}\n","runtime":"bun"}
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh opencode_version = opencode v2.4.4
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh legacy_mcp_normalized = true
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh legacy_plugin_key_normalized = true
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh config_order = ["D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-0Jkow5\\\\home\\\\.config\\\\opencode","D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-0Jkow5\\\\proj\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-0Jkow5\\\\proj\\\\.opencode\\\\opencode.json","D:\\\\a\\\\_temp\\\\oc-Windows-pwsh-0Jkow5\\\\proj\\\\.opencode"]
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh agents_rc = 0
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh prec_winner = prec-from-dot
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh synced_agent_count = 4
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh factory_sync_plugin = {"rc":0,"err":null,"ms":82,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"3f0312a4243cfcfb2d943ae78d86989b62430443\",\"written\":29,\"unchanged\":0,\"modified\":[],\"manifestWritten\":true,\"internalMs\":39.61}\n","runtime":"bun"}
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh mcp_marker-legacy.log = spawned win32 2026-12-04T15:37:00.833Z
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh mcp_marker-v2.log = spawned win32 2026-12-04T15:37:00.833Z
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh log = level=INFO run=7515e90f msg="loading plugin" id="D:\\a\\_temp\\oc-Windows-pwsh-0Jkow5\\proj\\.opencode\\plugins\\factory-sync.js" entrypoint=file:///D:/a/_temp/oc-Windows-pwsh-0Jkow5/proj/.opencode/plugins/factory-sync.js http.span=178 role=server
+windows | opencode-e2e (pwsh) | RESULT Windows-pwsh factory_sync_second_start = {"rc":0,"err":null,"ms":78,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"3f0312a4243cfcfb2d943ae78d86989b62430443\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":33.53}\n","runtime":"bun"}
+windows | rtk-oss asset (bash) | rtk-oss-x86_64-pc-windows-msvc.zip: OK
+windows | rtk-oss asset (bash) | rtk 1.3.0
+windows | rtk-oss asset (bash) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+windows | rtk-oss hook + guard (pwsh) | rtk 1.3.0
+windows | rtk-oss hook + guard (pwsh) | {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecisionReason":"RTK auto-rewrite","updatedInput":{"command":"rtk git status"}}}
+windows | rtk-oss hook + guard (pwsh) | GUARD_IN_PWSH_ERROR: Could not find a part of the path 'D:\dev\null'.
+windows | winget rtk (pwsh) | No package found matching input criteria.
+windows | winget rtk (pwsh) | Found rtk [rtk-ai.rtk]
+windows | winget rtk (pwsh) | Found rtk [rtk-ai.rtk] Version 1.2.0
+windows | winget rtk (pwsh) | install rc=0
+windows | winget rtk (pwsh) | rtk 1.2.0
+windows | direnv pwsh hook (pwsh) | allow rc=0
+windows | direnv pwsh hook (pwsh) | ^[[0mdirenv: loading /d/a/_temp/direnv-proj/.envrc
+windows | direnv pwsh hook (pwsh) | SPIKE_DIRENV after cd = 'loaded'
