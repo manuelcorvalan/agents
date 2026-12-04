@@ -1,9 +1,9 @@
 # ADR-0005: Auto-bootstrap the factory when a project includes it
 
-- **Status:** proposed (moves to `accepted` after the DevOps spike passes;
-  spike BOOT-000 done 2026-12-04, recommendation GO with changes, Architect
-  sign-off pending)
-- **Date:** 2026-12-04 (rev. 2, same day: user decisions applied)
+- **Status:** proposed (spike BOOT-000 done 2026-12-04; Architect signed
+  **GO with conditions** the same day, see Go/No-Go. Moves to `accepted`
+  when conditions C1-C3 are closed)
+- **Date:** 2026-12-04 (rev. 3, same day: spike design changes folded in)
 - **Deciders:** Architect, user (decisions 1-4 below). Pending: PM, DevOps, Security
 - **Related:** `bin/factory-init`, `bin/skills-verify`, `agents/skills-lock.json`, `.claude/`, `opencode.json`, `.opencode/`, `.envrc`, [ADR-0004](0004-no-build-step.md)
 
@@ -158,7 +158,7 @@ Tools (upstream READMEs/LICENSEs; local installs inspected):
 
 | Tool | Upstream | License | Install paths documented |
 |------|----------|---------|--------------------------|
-| caveman 4.1.0 | `JuliusBrussee/caveman` (Claude marketplace `caveman`) | Apache-2.0 (+ MIT for pre-3.0 parts) | Claude plugin; OpenCode via `npx -y github:JuliusBrussee/caveman -- --only opencode`; `install.ps1` |
+| caveman 4.1.0 local; pinned sha `41d4d9afb04a` = 5.1.0 | `JuliusBrussee/caveman` (Claude marketplace `caveman`) | Apache-2.0 (+ MIT for pre-3.0 parts) | Claude plugin; OpenCode via `npx -y github:JuliusBrussee/caveman -- --only opencode`; `install.ps1` |
 | ponytail 5.3.3 | `DietrichGebert/ponytail` (Claude marketplace `ponytail`) | MIT | Claude plugin; OpenCode npm `@dietrichgebert/ponytail` |
 | codegraph 1.6.7 | `colbymchenry/codegraph`, npm `@colbymchenry/codegraph` | MIT | npm/npx; `install.sh`; Windows `install.ps1`; release SHA256SUMS |
 | rtk 1.2.0 (1.3.0 latest) | `rtk-ai/rtk` | CLI Apache-2.0, **bundled engine BUSL-1.1**; `rtk-oss` variant Apache-2.0 only | `brew`, `winget install rtk-ai.rtk`, `install.sh`; release `checksums.txt` |
@@ -180,10 +180,16 @@ top of it. No symlinks anywhere.
    SHA is the single version pin for both platforms and for every bundled
    third-party tool (their pins live in files inside the submodule).
 2. **Claude Code: the factory repo is a Claude Code plugin and a local-path
-   marketplace.** The project registers `./.factory` as a marketplace at
-   project scope and installs `opencode-agents` at project scope. caveman and
-   ponytail come in as **plugin dependencies** re-exported by the factory
-   marketplace (see Bundling).
+   marketplace.** Explicit `--sync` writes the committed project
+   `.claude/settings.json` itself (owned keys only:
+   `extraKnownMarketplaces.opencode-agents` with relative `"path": "./.factory"`
+   and `enabledPlugins`), then per clone runs
+   `claude plugin marketplace add ./.factory --scope local` (absolute path goes
+   to git-ignored `settings.local.json`) and
+   `claude plugin install opencode-agents@opencode-agents --scope project`.
+   Never `marketplace add --scope project`: it writes an absolute path into
+   committed settings (BOOT-000). caveman and ponytail come in as **plugin
+   dependencies** re-exported by the factory marketplace (see Bundling).
 3. **OpenCode: per-project generated copies, not symlinks.** `--sync` copies
    the factory's OpenCode files into the project's `.opencode/` and records
    each written file in `.opencode/.factory-manifest.json` (path -> sha256 +
@@ -199,11 +205,15 @@ top of it. No symlinks anywhere.
    - OpenCode on Linux/macOS: direnv `.envrc` runs `--sync --hook` on `cd`.
    - OpenCode on Windows (and as a direnv-free fallback anywhere): the
      factory's OpenCode plugin `.opencode/plugins/factory-sync.js` runs
-     `--sync --hook` when OpenCode loads it. Changes apply on the next start.
+     `--sync --hook` at module load (`export default { id: "factory-sync",
+     setup }`, `spawnSync("node", ...)`: `process.execPath` is the OpenCode/Bun
+     binary). Synced `.opencode/agents/` apply in the **same** start
+     (BOOT-000). Changes to `.opencode/opencode.json`, plugins, commands and
+     skills are assumed to apply on the next start (not proven either way).
    - CI: `--check`.
 7. **Windows prerequisite: Git for Windows.** It is needed for submodules
-   anyway, and it makes Claude hooks run in Git Bash, which caveman's hooks
-   already require. `core.symlinks` does not matter because neither the
+   anyway, and caveman's shell-form hooks require Git Bash. The factory's own
+   hooks are exec form (`node <script>`), so they need no shell on any OS. `core.symlinks` does not matter because neither the
    factory nor the generated project files contain symlinks.
 
 ### Why Node (one cross-platform runtime)
@@ -245,9 +255,11 @@ The old rule was "only an explicit human `--sync` writes". It is revised to
    user edited is left alone and reported as `MODIFIED`.
 3. **Create-only for user files.** `.env`, `templates/`, `.envrc`,
    `.gitignore` lines: created or appended only if missing; never rewritten.
-4. **No network, no binaries, no `claude plugin install` in hook mode.**
-   Those run only from an explicit `factory-init --sync` or
-   `factory-init --install-tools`.
+4. **No network, no binaries, no `claude plugin install`, no npx pre-warm and
+   no write to `.claude/settings.json` in hook mode.** Those run only from an
+   explicit `factory-init --sync` or `factory-init --install-tools`. Hook mode
+   that sees a changed codegraph pin (manifest vs submodule) reports "run
+   `factory-init --sync`" instead of letting the next MCP start install cold.
 5. **Fast no-op.** If manifest `factorySha` equals the submodule HEAD and all
    hashes match, exit 0 in well under 1 s without writing.
 6. **Opt-out:** `FACTORY_NO_AUTOSYNC=1` turns hook mode into `--check`.
@@ -263,17 +275,21 @@ The old rule was "only an explicit human `--sync` writes". It is revised to
 | 3 | `templates/` if missing | yes (create-only) |
 | 4 | `.envrc` from `.factory/templates/envrc` if missing (POSIX only) | yes (create-only) |
 | 5 | Append generated paths to `.gitignore` if missing | yes (append-only) |
-| 6 | `claude plugin marketplace add ./.factory --scope project` and `claude plugin install opencode-agents@opencode-agents --scope project` (pulls caveman + ponytail as dependencies) | **no** |
-| 7 | `npx -y @colbymchenry/codegraph@<pin> init` if `.codegraph/` is missing | **no** (prints hint) |
+| 6 | Merge owned keys into committed `.claude/settings.json` (relative `./.factory` marketplace + `enabledPlugins`; other keys untouched), then `claude plugin marketplace add ./.factory --scope local` and `claude plugin install opencode-agents@opencode-agents --scope project` (pulls caveman + ponytail as dependencies). Skipped with a hint if `claude` is not on PATH | **no** |
+| 7 | Pre-warm codegraph serially: `npx -y @colbymchenry/codegraph@<pin> --version` (`shell: true` on Windows; raw `spawn('npx')` is `ENOENT` there); then `... init` if `.codegraph/` is missing | **no** (prints hint) |
 | 8 | Skill/vendor hash verification (ported `skills-verify`) | yes (report only) |
 
 `--check`: same probes, no writes, plus tool presence/version (`node`, `git`,
-`rtk`), duplicate global wiring (`~/.config/opencode/agents`, global
+`rtk`), an absolute marketplace path in committed `.claude/settings.json`,
+`plugin.json` `agents` list vs `claude/agents/*.md`, a codegraph MCP
+`initialize` probe (on `not found`: print the fix, clear the `_npx` entry and
+re-run `--sync`), duplicate global wiring (`~/.config/opencode/agents`, global
 `rtk init -g` hook, user-scope caveman/ponytail, global codegraph MCP), and
 the exact install command for anything missing.
 
 `--install-tools`: explicit, interactive-safe installer for pinned binaries
-(today only rtk; see Bundling). Never called by a hook.
+(rtk, and the codegraph fallback if condition C2 triggers it; see Bundling).
+Never called by a hook.
 
 `--global`: keeps today's `~/.config/opencode` behavior as explicit opt-in
 (implemented with copies, not symlinks).
@@ -287,10 +303,10 @@ Pins live in the submodule: Claude side in `.claude-plugin/marketplace.json`
 
 | Tool | Claude Code | OpenCode | Per-OS notes |
 |------|-------------|----------|--------------|
-| **caveman** | Factory `marketplace.json` re-exports `caveman` (`github JuliusBrussee/caveman`, pinned `sha`). `opencode-agents` `plugin.json` declares `"dependencies": ["caveman"]`; installed at project scope with the factory plugin. Not vendored. | Vendor caveman's OpenCode plugin dir into `.factory/.opencode/plugins/caveman/` from the pinned release, with upstream `LICENSE` + `NOTICE` (Apache-2.0 §4), hashes in `skills-lock.json`. Copied by `--sync`. | Hooks run `node`; shell form uses `command -v`/`sed`, so Windows needs Git Bash (prerequisite); BOOT-000 proved they run under Git Bash on Windows. OpenCode plugin source: `src/plugins/opencode/` (`plugin.js`, `server.js`, `package.json`, `commands/`) plus `src/hooks/caveman-config.js` and `caveman-parse.js`, copied as `.cjs`. It writes its mode flag to the user-level OpenCode config dir (see Spike results). |
+| **caveman** | Factory `marketplace.json` re-exports `caveman` (`github JuliusBrussee/caveman`, pinned `sha`). `opencode-agents` `plugin.json` declares `"dependencies": ["caveman"]`; installed at project scope with the factory plugin. Not vendored. | Vendor from the **same sha** as the Claude entry: `src/plugins/opencode/` (`plugin.js`, `server.js`, `package.json`, `commands/`) + `src/hooks/caveman-config.js` and `caveman-parse.js` as `.cjs` into `.factory/.opencode/plugins/caveman/`, caveman skills into `.opencode/skills/`, upstream `LICENSE` + `NOTICE` (Apache-2.0 §4), hashes in `skills-lock.json`. Copied by `--sync`. **Not** also listed in `plugins` (loads twice). Always-on rules ship in the project (`AGENTS.md` block or `instructions`), not in `~/.config/opencode/AGENTS.md`. | Hooks run `node`; shell form uses `command -v`/`sed`, so Windows needs Git Bash (prerequisite); BOOT-000 proved they run under Git Bash on Windows. Accepted exception: the OpenCode plugin writes a mode flag file (state only, no code) to the user-level OpenCode config dir; documented in README. Pinned sha resolves to caveman 5.1.0 (pnpm-lockfile warning, hooks run); Release Manager confirms the pin deliberately. |
 | **ponytail** | Same pattern: re-exported entry (`github DietrichGebert/ponytail`, pinned `sha`), `"dependencies": ["ponytail"]`. Not vendored. | `"plugins": ["@dietrichgebert/ponytail@5.3.3"]` in factory `opencode.json` (exact version: no 24 h auto-update). | Hooks need `node`. Its `userConfig` (webhook, ledger) prompts per user at install; defaults keep data local. |
-| **codegraph** | `.mcp.json` server `codegraph`: `npx -y @colbymchenry/codegraph@<pin> serve --mcp`. No separate binary install. | Same command under `mcp.servers.codegraph` in factory `opencode.json`. | Claude Code on native Windows runs plain `npx` (no `cmd /c` needed; BOOT-000). npx under OpenCode on Windows: UNPROVEN. First-run npx download (21.6-28.8 s) is too close to the 30 s MCP timeout, and an interrupted install breaks later starts: explicit `--sync` must pre-warm the cache (see Spike results). MIT, but we only reference it; integrity is npm registry integrity, not a factory-held hash. |
-| **rtk** | Plugin hook `PreToolUse` (matcher `Bash`): `rtk hook claude`, guarded so a missing `rtk` exits 0. Replaces the user-global `rtk init -g` hook. | Vendor upstream `rtk.ts` shim (Apache-2.0, notice kept) into `.factory/.opencode/plugins/rtk.ts`; copied by `--sync`. Replaces `rtk init -g --opencode`. | **Binary is not redistributed** (full build bundles BUSL-1.1 engine). `--install-tools` downloads the pinned **`rtk-oss`** release from `github.com/rtk-ai/rtk`, checks sha256 against both upstream `checksums.txt` and `tools.lock.json`, installs to `~/.local/bin` (Linux/macOS) or `%LOCALAPPDATA%\Programs\rtk` + user PATH (Windows). Windows release asset: **exists** (`rtk-oss-x86_64-pc-windows-msvc.zip`, v1.3.0, sha256 matches `checksums.txt`; no Windows arm64 build). winget has only `rtk-ai.rtk` (full BUSL build; pinned `--version` works), **no `rtk-oss` package**, so winget is not a valid fallback under decision 6. Missing rtk degrades to no rewriting, never an error. |
+| **codegraph** | `.mcp.json` server `codegraph`: `npx -y @colbymchenry/codegraph@<pin> serve --mcp`. No separate binary install. | Same command under `mcp.servers.codegraph` in factory `opencode.json`. | Claude Code on native Windows runs plain `npx` (no `cmd /c`; BOOT-000). Cold npx start (21.6-28.8 s, once 36.5 s outside Claude) races the 30 s MCP timeout, and a broken `_npx` entry makes every later start fail fast until cleared. So: one MCP entry per package, explicit `--sync` pre-warms serially, `--check` probes `initialize`. Fallback (condition C2): pinned `npm i -g @colbymchenry/codegraph@<pin>` under `--install-tools`, MCP command `codegraph serve --mcp`. npx under OpenCode on Windows: UNPROVEN (condition C3). MIT, but we only reference it; integrity is npm registry integrity, not a factory-held hash. |
+| **rtk** | Plugin hook `PreToolUse`, exec form: `{"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/claude/hooks/rtk-hook.mjs"]}`. The script finds `rtk` on `PATH` (`PATHEXT` on Windows), pipes stdin to `rtk hook claude`, exits 0 with no output if rtk is missing (the POSIX shell guard is invalid under PowerShell, BOOT-000). Matcher `Bash`, or `Bash\|Read` with the full build: depends on the rtk build, **pending user re-confirmation of decision 6**. Replaces the user-global `rtk init -g` hook. | Vendor upstream `rtk.ts` shim (Apache-2.0, notice kept) into `.factory/.opencode/plugins/rtk.ts`; copied by `--sync`. Replaces `rtk init -g --opencode`. | **Binary is not redistributed** (full build bundles BUSL-1.1 engine). Build choice: decision 6 (`rtk-oss`), **pending user re-confirmation** (rtk-oss lacks `Read`/`Grep`/`Glob` compression and `bulk-read`/`code-write`). `--install-tools` downloads the pinned build chosen there from `github.com/rtk-ai/rtk`, checks sha256 against both upstream `checksums.txt` and `tools.lock.json`, installs to `~/.local/bin` (Linux/macOS) or `%LOCALAPPDATA%\Programs\rtk` + user PATH (Windows). Windows release asset: **exists** (`rtk-oss-x86_64-pc-windows-msvc.zip`, v1.3.0, sha256 matches `checksums.txt`; no Windows arm64 build). winget has only `rtk-ai.rtk` (full BUSL build; pinned `--version` works), **no `rtk-oss` package**: no winget fallback on the default path; its role follows the decision 6 re-confirmation. Unsupported targets (Windows arm64 for rtk-oss) are reported, never silently substituted. Missing rtk degrades to no rewriting, never an error. |
 
 Binaries (node, git, rtk) stay per machine: a plugin cannot ship them without
 redistribution, and all hooks call them via PATH. What is per project is the
@@ -302,7 +318,10 @@ which `--check` enforces.
 ```
 .claude-plugin/plugin.json        name "opencode-agents", version = release semver,
                                   dependencies ["caveman", "ponytail"],
-                                  agents "./claude/agents/", commands "./claude/commands/",
+                                  agents ["./claude/agents/pm.md", ...] (explicit array:
+                                    a directory fails validation; it also keeps the
+                                    canonical agents/*.md from loading as Claude agents),
+                                  commands "./claude/commands/",
                                   skills "./.opencode/skills/", hooks "./claude/hooks.json",
                                   mcpServers "./.mcp.json"
 .claude-plugin/marketplace.json   plugins: opencode-agents (source "./"),
@@ -310,14 +329,17 @@ which `--check` enforces.
 claude/agents/*.md                wrappers; body "Read `${CLAUDE_PLUGIN_ROOT}/agents/<role>.md` first"
 claude/commands/*.md              moved from .claude/commands/
 claude/pm-context.md              PM orchestrator text, trimmed to < 10,000 chars
-claude/hooks.json                 SessionStart(startup|clear|compact): node factory-init.mjs --sync --hook
+claude/hooks.json                 exec form only (command "node" + args):
+                                  SessionStart(startup|clear|compact): factory-init.mjs --sync --hook
                                     (prints pm-context.md as additionalContext);
-                                  PreToolUse(Bash): rtk hook claude (guarded)
+                                  PreToolUse: claude/hooks/rtk-hook.mjs
+claude/hooks/rtk-hook.mjs         finds rtk on PATH, pipes stdin, exit 0 if missing
 .mcp.json                         jira, context7, repomix, mermaid, excalidraw, codegraph
 bin/factory-init.mjs              implementation; bin/factory-init, bin/factory-init.cmd launchers
 tools.lock.json                   rtk version + sha256 per OS/arch
 templates/envrc                   direnv template
 .opencode/plugins/factory-sync.js OpenCode trigger
+.gitattributes                    * text=auto eol=lf (lock hashes are LF bytes)
 ```
 
 The PM text must use namespaced subagent types (`opencode-agents:architect`,
@@ -339,25 +361,35 @@ dotenv_if_exists
 2. Add `bin/factory-init.mjs` (Node stdlib, no `package.json`), launchers
    `bin/factory-init` and `bin/factory-init.cmd`; port `bin/skills-verify`
    into it; keep the old bash body only until parity tests pass.
-3. Add `.claude-plugin/plugin.json` (with `dependencies`),
+3. Add `.claude-plugin/plugin.json` (with `dependencies` and an explicit
+   `agents` array),
    `.claude-plugin/marketplace.json` (3 entries, pinned `sha`), `.mcp.json`
-   (incl. codegraph via npx), `claude/hooks.json`, `claude/pm-context.md`
-   (< 10,000 chars) and a `pm` skill for the rest.
+   (incl. codegraph via npx, one entry), `claude/hooks.json` (exec form),
+   `claude/hooks/rtk-hook.mjs`, `claude/pm-context.md` (< 10,000 chars) and a
+   `pm` skill for the rest.
 4. Move `.claude/agents/*` -> `claude/agents/*` and rewrite each body path to
    `${CLAUDE_PLUGIN_ROOT}/agents/<role>.md`. Move `.claude/commands/*` ->
    `claude/commands/*`.
-5. Vendor caveman's OpenCode plugin and rtk's `rtk.ts` into
-   `.opencode/plugins/` with upstream LICENSE/NOTICE; add their hashes to
-   `agents/skills-lock.json`. Add `.opencode/plugins/factory-sync.js`.
+5. Vendor caveman's OpenCode plugin (file list in Bundling, same sha as the
+   Claude entry) plus its skills and always-on rules, and rtk's `rtk.ts`, into
+   `.opencode/` with upstream LICENSE/NOTICE; add their hashes to
+   `agents/skills-lock.json`. Add `.opencode/plugins/factory-sync.js`
+   (`export default { id, setup }`, `spawnSync("node")`).
+5a. Add `.gitattributes` (`* text=auto eol=lf`) before any lock hash is
+   recorded (CRLF checkout changed hashes in BOOT-000).
 6. Add `ponytail` (exact version) and `codegraph` MCP to factory
    `opencode.json`. Add `tools.lock.json` and `templates/envrc`.
-7. Reduce factory `.claude/settings.json` to `extraKnownMarketplaces` +
-   `enabledPlugins` (the factory dogfoods its own plugin from `./`).
+7. Reduce factory `.claude/settings.json` to `extraKnownMarketplaces`
+   (relative `path`) + `enabledPlugins` (the factory dogfoods its own plugin
+   from `./`; register it with `--scope local`, never `--scope project`).
 8. README: replace install sections with the bootstrap below, for both
    shells. Use namespaced agent names (`opencode-agents:<role>`) only on the Claude side: `claude/pm-context.md`, the `pm` skill and root `CLAUDE.md`. `agents/pm.md` stays unchanged, because OpenCode agent names have no namespace (user decision 8).
 9. `.github/workflows/ci.yml`: matrix `ubuntu-latest`, `macos-latest`,
-   `windows-latest`: `node bin/factory-init.mjs --sync` then `--check` on a
-   fixture project; `claude plugin validate .` where the CLI is available.
+   `windows-latest` (pwsh and Git Bash, `core.autocrlf=true`): the **real**
+   `node bin/factory-init.mjs --sync` then `--check` on a fixture project
+   (BOOT-000 only proved a stand-in), `claude plugin validate .`, the
+   codegraph `initialize` probe, and OpenCode loading the vendored caveman
+   and `rtk.ts` plugins on all 3 OSes.
 10. Release Manager: bump `.claude-plugin/plugin.json` `version` per release
     (installed plugins are cached by version for git sources); bump pins in
     `marketplace.json`, `opencode.json`, `tools.lock.json` deliberately, with
@@ -377,8 +409,10 @@ direnv allow                                         # Linux/macOS only, optiona
 ```
 
 Teammates: `git clone --recurse-submodules`, then one
-`node .factory/bin/factory-init.mjs --sync .` (installs the Claude plugin
-and writes `.opencode/`). After that, triggers keep it in sync.
+`node .factory/bin/factory-init.mjs --sync .` (local-scope marketplace
+registration + project-scope plugin install, codegraph pre-warm, `.opencode/`
+copies). After that, triggers keep it in sync. Re-run `--sync` after a
+submodule update that changes the codegraph pin (hook mode says so).
 
 ## Consequences
 
@@ -398,8 +432,11 @@ and writes `.opencode/`). After that, triggers keep it in sync.
   - Not zero-touch: one manual `--sync` per clone (Claude plugin install
     cannot be automated from project settings), plus trust/`direnv allow`.
   - Generated copies in `.opencode/` can be stale until the next trigger.
-  - OpenCode trigger via plugin applies changes on the next start, not the
-    current one.
+  - OpenCode trigger via plugin: synced agents apply in the same start;
+    config, plugin, command and skill changes are assumed to need the next
+    start.
+  - codegraph MCP depends on a warm npx cache; a cold or broken cache shows
+    as a failed MCP connect (the session itself never blocks).
   - Subagent names change to `opencode-agents:<role>` in Claude Code.
   - Windows requires Git for Windows and Node on PATH.
   - rtk binary remains a per-machine install (pinned and checked, not shipped).
@@ -413,7 +450,8 @@ and writes `.opencode/`). After that, triggers keep it in sync.
     LICENSE/NOTICE kept; rtk full binary includes BUSL-1.1 code, so it is
     never redistributed.
   - Items left UNPROVEN by spike BOOT-000 (see Spike results) may still
-    change details; none blocks the design.
+    change details; none blocks the design. Conditions C1-C3 (Go/No-Go)
+    track the ones with story impact.
   - Double wiring if users keep global installs (duplicate hooks, double rtk
     rewrite, duplicate agents). `--check` warns; migration step 11 removes.
 - **Follow-ups:**
@@ -670,11 +708,57 @@ how hooks are invoked, how caveman is vendored, how rtk is installed and how
 MCP npx is started; none changes the Decision's structure. BOOT-001..023 stay
 valid; BOOT-004, 005, 006, 007, 008, 011, 012, 013, 014, 016 and 017 take the changes listed; BOOT-002/003 take the `.gitattributes` note.
 
-Architect sign-off: pending.
+#### Architect review and sign-off (2026-12-04)
+
+Accepted: every design change in the table above, folded into Decision,
+`--sync`/`--check`, Bundling, plugin layout, Migration and Consequences.
+
+Spike conclusions rejected or narrowed:
+
+1. **codegraph root cause is a hypothesis, not proven.** No probe killed npx
+   mid-install on purpose. The evidence also fits a **concurrent npx** race on
+   one `_npx` entry: Windows ran `codegraph` and `codegraph-cmd` at once on
+   the same cache, and several short `-p` sessions each spawned the server.
+   Run 1 Linux/macOS already failed fast (`mcp_list_ms_cold = 1217`,
+   `Connection closed`) after the `-p` sessions on a fresh cache. Both causes
+   lead to the same fix (serial pre-warm, one entry per package, probe in
+   `--check`), so the design holds; the root-cause wording is downgraded.
+   Residual risk the spike did not name: a submodule update that bumps the
+   codegraph pin makes the next MCP start cold again; hook mode now reports it.
+2. **"Same start, no next-start lag" is narrowed to agents.** Only
+   `.opencode/agents/` was proven in the same start. Config, plugins,
+   commands and skills written at plugin load are not proven; Decision 6
+   keeps "next start" for them.
+3. **"`--sync` then `--check` green on all OSes" proved the design, not the
+   tool.** It used `spike/sync-probe.mjs`. The real `factory-init.mjs` must
+   pass the same matrix (Migration step 9).
+4. **caveman version drift.** The pinned sha is 5.1.0, not the 4.1.0 the
+   table assumed, with a pnpm-lockfile warning. Pin must be chosen on purpose.
+
+UNPROVEN list review: acceptable to proceed. The trust-dialog install prompt
+and "no Git Bash installed" only affect convenience (manual `--sync` stays;
+Git for Windows is a prerequisite). Live rtk rewrites reuse the proven
+hook commands. Runtime-registration APIs and the ponytail 24 h window are not
+used by the design. Two items carry story impact and become conditions.
+
+**Verdict: GO with conditions.** Status stays `proposed` until all close.
+
+- **C1 (BOOT-006, BOOT-017):** rtk build (decision 6) re-confirmed by the
+  user. Until then rtk wording stays build-neutral; matcher and
+  `--install-tools` asset follow that answer.
+- **C2 (BOOT-016, BOOT-005):** CI matrix shows the codegraph `initialize`
+  probe green on all 3 OSes after `--sync` pre-warm. If it fails in more than
+  1 of 3 runs per OS, the pinned `npm i -g` fallback becomes the default.
+- **C3 (BOOT-013, BOOT-014):** CI proves an `npx` MCP server under OpenCode
+  on Windows and the vendored caveman/`rtk.ts` plugins loading on macOS and
+  Windows; else OpenCode on Windows uses the C2 fallback command.
+
+Signed: Architect, 2026-12-04.
 
 ## Open questions (still open)
 
-None. All answered by the user on 2026-12-04 (see User decisions). The spike checklist remains.
+- Decision 6 (rtk build): re-asked to the user after BOOT-000 (condition C1).
+  All other questions answered on 2026-12-04 (see User decisions).
 
 ## Alternatives considered
 
