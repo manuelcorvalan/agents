@@ -8,16 +8,36 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   parseArgs, sha256, hashMatches, readManifest, plan, factorySha, parseVersion, cmpVersion, checkTools, checkManifest, checkSkills, checkVendored, q, MANIFEST,
-  GITIGNORE_LINES, CODEGRAPH_PIN,
+  GITIGNORE_LINES, CODEGRAPH_PIN, checkClaude, checkCodegraph, installTools, which, manifestText, exec, mcpProbe, globalRtkHook,
 } from './factory-init.mjs';
+import http from 'node:http';
 
 const BIN = path.dirname(fileURLToPath(import.meta.url));
+// Windows env keys are case-insensitive but a copied object is not: reuse the existing PATH key ('Path').
+const PATH_KEY = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
 const LF = 'line one\nline two\n';
 const LF_SHA = sha256(Buffer.from(LF));
 
 function write(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content);
+}
+
+// Stub claude/npx (first on PATH for every CLI run: explicit --sync calls them, BOOT-005). One log line per
+// call: "<name> <args> @ <cwd>" (cwd POSIX only). STUB_FAIL=<name> makes that stub exit 1. A `serve` call
+// answers like an MCP server, for the --check initialize probe.
+function stubBin(root, names = ['claude', 'npx']) {
+  const bin = path.join(root, 'stub-bin'), log = path.join(root, 'stub.log');
+  const mcp = '{"jsonrpc":"2.0","id":1,"result":{}}';
+  for (const n of names) {
+    if (process.platform === 'win32') {
+      write(path.join(bin, `${n}.cmd`), `@echo ${n} %*>>"${log}"\r\n@if "%STUB_FAIL%"=="${n}" exit /b 1\r\n@echo %* | findstr /C:"serve" >nul && echo ${mcp}\r\n@exit /b 0\r\n`);
+    } else {
+      write(path.join(bin, n), `#!/bin/sh\necho "${n} $* @ $PWD" >> ${q(log)}\n[ "$STUB_FAIL" = "${n}" ] && exit 1\ncase "$*" in *serve*) echo '${mcp}';; esac\nexit 0\n`);
+      fs.chmodSync(path.join(bin, n), 0o755);
+    }
+  }
+  return { bin, log, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split(/\r?\n/).filter(Boolean) : []) };
 }
 
 // Temp factory (script + python verifier copied in), fake HOME, synced project.
@@ -55,8 +75,9 @@ function fixture() {
     files[rel] = sha256(buf);
   }
   write(path.join(prj, MANIFEST), JSON.stringify({ factorySha: factorySha(fac), files }));
-  const env = { ...process.env, HOME: home, USERPROFILE: home, OPENCODE_SKILLS_DIR: oc };
-  return { root, fac, prj, home, oc, env, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
+  const stub = stubBin(root);
+  const env = { ...process.env, HOME: home, USERPROFILE: home, OPENCODE_SKILLS_DIR: oc, [PATH_KEY]: `${stub.bin}${path.delimiter}${process.env[PATH_KEY]}` };
+  return { root, fac, prj, home, oc, env, stub, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
 const run = (f, args) => spawnSync(process.execPath, [path.join(f.fac, 'bin', 'factory-init.mjs'), ...args], { encoding: 'utf8', env: f.env });
@@ -84,15 +105,19 @@ const section = (stdout, name) => {
 const statusLines = (lines) => lines.filter((l) => /^(OK|SKIP|MISSING|DRIFT) /.test(l) || l.startsWith('summary:'));
 
 test('parseArgs', () => {
-  assert.deepEqual(parseArgs(['--check']), { mode: '--check', project: path.resolve('.'), hook: false, error: null });
+  assert.deepEqual(parseArgs(['--check']), { mode: '--check', project: path.resolve('.'), hook: false, force: false, error: null });
   assert.equal(parseArgs(['--check', 'p']).project, path.resolve('p'));
   assert.equal(parseArgs(['p', '--check']).project, path.resolve('p'));
   assert.equal(parseArgs(['--help']).mode, '--help');
   assert.equal(parseArgs(['-h', '--bogus']).mode, '--help');
   assert.match(parseArgs([]).error, /missing mode/);
   assert.match(parseArgs(['p']).error, /missing mode/);
-  for (const f of ['--install-tools', '--global', '--bogus']) assert.match(parseArgs(['--check', f]).error, /unknown option/);
+  for (const f of ['--global', '--bogus']) assert.match(parseArgs(['--check', f]).error, /unknown option/);
+  assert.equal(parseArgs(['--install-tools']).mode, '--install-tools');
+  assert.match(parseArgs(['--install-tools', '--hook']).error, /--hook is only valid with --sync/);
   assert.equal(parseArgs(['--hook', '--sync']).hook, true);
+  assert.equal(parseArgs(['--install-tools', '--force']).force, true);
+  for (const m of ['--check', '--sync']) assert.match(parseArgs([m, '--force']).error, /--force is only valid with --install-tools/);
   assert.equal(parseArgs(['--sync', 'p', '--hook']).error, null);
   for (const a of [['--hook'], ['--check', '--hook'], ['--hook', 'p']]) assert.ok(parseArgs(a).error, a.join(' '));
   assert.match(parseArgs(['--check', '--check']).error, /only one mode/);
@@ -150,7 +175,7 @@ test('readManifest', () => {
 test('CLI usage errors exit 2', () => {
   const f = fixture();
   try {
-    for (const args of [[], ['--install-tools'], ['--check', path.join(f.root, 'nope')]]) {
+    for (const args of [[], ['--check', '--install-tools'], ['--check', path.join(f.root, 'nope')]]) {
       const r = run(f, args);
       assert.equal(r.status, 2, args.join(' '));
       assert.match(r.stderr, /factory-init:/);
@@ -162,7 +187,7 @@ test('CLI usage errors exit 2', () => {
 test('CLI usage errors with --hook: one stderr line, exit 0', () => {
   const f = fixture();
   try {
-    for (const args of [['--hook', f.prj], ['--check', '--hook'], ['--sync', '--hook', '--bogus'], ['--sync', '--hook', 'a', 'b']]) {
+    for (const args of [['--hook', f.prj], ['--check', '--hook'], ['--install-tools', '--hook'], ['--sync', '--hook', '--bogus'], ['--sync', '--hook', 'a', 'b']]) {
       const r = run(f, args);
       assert.equal(r.status, 0, args.join(' '));
       assert.equal(r.stdout, '', args.join(' '));
@@ -824,4 +849,385 @@ test('--hook: no-op on an already-synced project is fast (median of 5 < 1 s)', {
     console.log(`# hook no-op ms: ${ms.map((x) => x.toFixed(0)).join(' ')} median ${median.toFixed(0)}`);
     assert.ok(median < 1000, `median ${median} ms`);
   } finally { fs.rmSync(prj, { recursive: true, force: true }); }
+});
+
+// ---------------------------------------------------------------------------
+// --sync steps 6-7: Claude Code wiring + codegraph (BOOT-005)
+// ---------------------------------------------------------------------------
+const PIN = '1.6.7';
+const cgFixture = () => {
+  const f = syncFixture();
+  write(path.join(f.fac, 'opencode.json'), `{"mcp":{"codegraph":{"command":["npx","-y","@colbymchenry/codegraph@${PIN}","serve","--mcp"]}}}\n`);
+  return f;
+};
+const isWin = process.platform === 'win32';
+const at = (c) => c.replace(/ @ .*$/, ''); // drop the logged cwd
+
+test('--sync: claude + codegraph steps run with exact args, relative marketplace path, idempotent', () => {
+  const f = cgFixture();
+  try {
+    // Existing settings: other keys, 4-space indent, a user marketplace; all kept.
+    const sp = path.join(f.p2, '.claude', 'settings.json');
+    write(sp, JSON.stringify({ permissions: { allow: ['Bash(ls)'] }, extraKnownMarketplaces: { mine: { source: { source: 'github', repo: 'a/b' } } } }, null, 4) + '\n');
+    const r = run(f, ['--sync', f.p2]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const calls = f.stub.calls();
+    assert.deepEqual(calls.map(at), [
+      'claude plugin marketplace add ../factory --scope local',
+      'claude plugin install opencode-agents@opencode-agents --scope project',
+      `npx -y @colbymchenry/codegraph@${PIN} --version`,
+      `npx -y @colbymchenry/codegraph@${PIN} init -y`,
+    ]);
+    if (!isWin) for (const c of calls) assert.ok(c.endsWith(` @ ${fs.realpathSync(f.p2)}`) || c.endsWith(` @ ${f.p2}`), `cwd is the project: ${c}`);
+    for (const c of calls) assert.doesNotMatch(c, /marketplace add .*--scope project/);
+    const text = fs.readFileSync(sp, 'utf8');
+    assert.match(text, /\n {4}"permissions"/, '4-space indent kept');
+    const st = JSON.parse(text);
+    assert.deepEqual(st.permissions, { allow: ['Bash(ls)'] });
+    assert.deepEqual(st.extraKnownMarketplaces, {
+      mine: { source: { source: 'github', repo: 'a/b' } },
+      'opencode-agents': { source: { source: 'directory', path: '../factory' } },
+    });
+    assert.deepEqual(st.enabledPlugins, { 'opencode-agents@opencode-agents': true });
+    assert.equal(readManifest(f.p2).prewarmedPin, PIN, 'recorded after a successful pre-warm');
+    // Second run: settings and manifest unchanged; init skipped once .codegraph/ exists.
+    fs.mkdirSync(path.join(f.p2, '.codegraph'));
+    fs.rmSync(f.stub.log);
+    const before = treeHash(f.p2);
+    const r2 = run(f, ['--sync', f.p2]);
+    assert.equal(r2.status, 0, r2.stdout);
+    assert.deepEqual(counts(r2.stdout), [0, 0], r2.stdout);
+    assert.equal(treeHash(f.p2), before);
+    assert.ok(!f.stub.calls().some((c) => / init /.test(at(c) + ' ')), 'no init when .codegraph/ exists');
+    // --check: Claude section clean, prewarm matches, stub MCP answers the probe.
+    const c = run(f, ['--check', f.p2]);
+    assert.equal(c.status, 0, c.stdout);
+    assert.match(section(c.stdout, 'claude').join('\n'), /OK claude settings/);
+    assert.match(section(c.stdout, 'codegraph').join('\n'), new RegExp(`OK codegraph ${PIN} MCP initialize answered`));
+  } finally { f.cleanup(); }
+});
+
+test('--sync: fresh project gets .claude/settings.json created (./ prefix for a nested factory)', () => {
+  const f = cgFixture();
+  try {
+    // Factory nested in the project, like the .factory submodule.
+    const prj = path.join(f.root, 'outer');
+    fs.mkdirSync(prj);
+    fs.cpSync(f.fac, path.join(prj, '.factory'), { recursive: true });
+    const r = spawnSync(process.execPath, [path.join(prj, '.factory', 'bin', 'factory-init.mjs'), '--sync', prj], { encoding: 'utf8', env: f.env });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const st = JSON.parse(fs.readFileSync(path.join(prj, '.claude', 'settings.json'), 'utf8'));
+    assert.equal(st.extraKnownMarketplaces['opencode-agents'].source.path, './.factory');
+    assert.equal(f.stub.calls().map(at)[0], 'claude plugin marketplace add ./.factory --scope local');
+  } finally { f.cleanup(); }
+});
+
+test('--sync --hook never runs claude/npx nor writes .claude/settings.json', () => {
+  const f = cgFixture();
+  try {
+    for (const env of [{}, {}, { FACTORY_NO_AUTOSYNC: '1' }]) assert.equal(hook(f, f.p2, env).status, 0);
+    assert.deepEqual(f.stub.calls(), []);
+    assert.ok(!fs.existsSync(path.join(f.p2, '.claude')));
+    assert.equal(readManifest(f.p2).prewarmedPin, undefined);
+  } finally { f.cleanup(); }
+});
+
+test('--sync: claude missing -> hint, exit 0; settings still written; codegraph still pre-warmed', () => {
+  const f = cgFixture();
+  try {
+    const only = stubBin(path.join(f.root, 'npx-only'), ['npx']);
+    const r = spawnSync(process.execPath, [path.join(f.fac, 'bin', 'factory-init.mjs'), '--sync', f.p2], { encoding: 'utf8', env: { ...f.env, [PATH_KEY]: only.bin } });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /WARN CLAUDE_MISSING .*\n {2}fix: install Claude Code/);
+    assert.ok(fs.existsSync(path.join(f.p2, '.claude', 'settings.json')));
+    assert.deepEqual(only.calls().map(at), [`npx -y @colbymchenry/codegraph@${PIN} --version`, `npx -y @colbymchenry/codegraph@${PIN} init -y`]);
+  } finally { f.cleanup(); }
+});
+
+test('--sync: npx pre-warm failure warns, keeps exit 0, records no pin, skips init', () => {
+  const f = cgFixture();
+  try {
+    const r = spawnSync(process.execPath, [path.join(f.fac, 'bin', 'factory-init.mjs'), '--sync', f.p2], { encoding: 'utf8', env: { ...f.env, STUB_FAIL: 'npx' } });
+    assert.equal(r.status, 0, r.stdout);
+    assert.match(r.stdout, /WARN CODEGRAPH_PREWARM_FAILED/);
+    assert.match(r.stdout, /npm i -g @colbymchenry\/codegraph@1\.6\.7/);
+    assert.equal(readManifest(f.p2).prewarmedPin, undefined);
+    assert.ok(!f.stub.calls().some((c) => / init -y/.test(c)));
+    // --check: probe fails (server exits) -> warn with fix, still exit 0; pin mismatch warned.
+    const c = spawnSync(process.execPath, [path.join(f.fac, 'bin', 'factory-init.mjs'), '--check', f.p2], { encoding: 'utf8', env: { ...f.env, STUB_FAIL: 'npx' } });
+    const cg = section(c.stdout, 'codegraph').join('\n');
+    assert.match(cg, /WARN CODEGRAPH_PIN pre-warmed none, factory pins 1\.6\.7/);
+    assert.match(cg, /WARN CODEGRAPH_MCP_PROBE 1\.6\.7: server exited/);
+  } finally { f.cleanup(); }
+});
+
+test('--sync: claude failure fails the sync (exit 1) with the command as fix; invalid settings JSON untouched', () => {
+  const f = cgFixture();
+  try {
+    const r = spawnSync(process.execPath, [path.join(f.fac, 'bin', 'factory-init.mjs'), '--sync', f.p2], { encoding: 'utf8', env: { ...f.env, STUB_FAIL: 'claude' } });
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, /CLAUDE_FAILED claude plugin marketplace add \.\.\/factory --scope local/);
+    assert.equal(f.stub.calls().filter((c) => c.startsWith('claude')).length, 1, 'stops after the first failure');
+    const sp = path.join(f.p2, '.claude', 'settings.json');
+    fs.writeFileSync(sp, '{ broken');
+    const r2 = run(f, ['--sync', f.p2]);
+    assert.equal(r2.status, 1);
+    assert.match(r2.stdout, /INVALID_JSON \.claude\/settings\.json/);
+    assert.equal(fs.readFileSync(sp, 'utf8'), '{ broken');
+  } finally { f.cleanup(); }
+});
+
+test('checkClaude: absolute marketplace path fails; plugin.json agents vs files', () => {
+  const f = cgFixture();
+  try {
+    const sp = path.join(f.p2, '.claude', 'settings.json');
+    assert.match(checkClaude(f.fac, f.p2)[0].line, /^CLAUDE_SETTINGS_MISSING/);
+    for (const p of ['/abs/.factory', 'C:/x/.factory', 'C:\\x\\.factory']) {
+      write(sp, JSON.stringify({ extraKnownMarketplaces: { 'opencode-agents': { source: { source: 'directory', path: p } } }, enabledPlugins: { 'opencode-agents@opencode-agents': true } }));
+      const it = checkClaude(f.fac, f.p2);
+      assert.equal(it[0].level, 'fail', p);
+      assert.match(it[0].line, /^ABSOLUTE_MARKETPLACE_PATH opencode-agents/);
+    }
+    write(sp, JSON.stringify({ extraKnownMarketplaces: { 'opencode-agents': { source: { source: 'directory', path: './.factory' } } }, enabledPlugins: { 'opencode-agents@opencode-agents': true } }));
+    assert.deepEqual(checkClaude(f.fac, f.p2).map((i) => i.level), ['ok']);
+    write(path.join(f.fac, '.claude-plugin', 'plugin.json'), JSON.stringify({ agents: ['./claude/agents/a.md', './claude/agents/gone.md'] }));
+    write(path.join(f.fac, 'claude', 'agents', 'a.md'), 'a\n');
+    write(path.join(f.fac, 'claude', 'agents', 'extra.md'), 'x\n');
+    const lines = checkClaude(f.fac, f.p2).map((i) => `${i.level} ${i.line.split(' ').slice(0, 2).join(' ')}`);
+    assert.deepEqual(lines, ['fail PLUGIN_AGENT_MISSING ./claude/agents/gone.md', 'warn PLUGIN_AGENT_UNLISTED claude/agents/extra.md']);
+  } finally { f.cleanup(); }
+});
+
+test('checkClaude on the real factory: every plugin.json agent exists and is listed', () => {
+  const fac = path.resolve(BIN, '..');
+  const it = checkClaude(fac, fac).filter((i) => /^PLUGIN_AGENT/.test(i.line));
+  assert.deepEqual(it, []);
+});
+
+test('checkCodegraph: injected probe, pin compare, no pin skips', () => {
+  const f = cgFixture();
+  try {
+    let asked = null;
+    const ok = (pin) => { asked = pin; return { ok: true, msg: 'initialize answered in 5 ms' }; };
+    const m = JSON.parse(fs.readFileSync(path.join(f.prj, MANIFEST), 'utf8'));
+    write(path.join(f.prj, MANIFEST), manifestText(m.factorySha, PIN, m.files));
+    assert.deepEqual(checkCodegraph(f.fac, f.prj, ok).map((i) => i.level), ['ok']);
+    assert.equal(asked, PIN);
+    write(path.join(f.prj, MANIFEST), manifestText(m.factorySha, '1.0.0', m.files));
+    const it = checkCodegraph(f.fac, f.prj, () => ({ ok: false, msg: 'no initialize response within 25000 ms' }));
+    assert.deepEqual(it.map((i) => i.level), ['warn', 'warn']);
+    assert.match(it[1].fix.join('\n'), /npm i -g @colbymchenry\/codegraph@1\.6\.7/);
+    write(path.join(f.fac, 'opencode.json'), '{}\n');
+    assert.match(checkCodegraph(f.fac, f.prj, () => assert.fail('probed'))[0].line, /^SKIP codegraph/);
+  } finally { f.cleanup(); }
+});
+
+test('which: finds executables on PATH only', { skip: isWin && 'POSIX modes' }, () => {
+  const f = fixture();
+  try {
+    assert.equal(which('claude', { PATH: f.stub.bin }), path.join(f.stub.bin, 'claude'));
+    assert.equal(which('nope', { PATH: f.stub.bin }), null);
+    fs.chmodSync(path.join(f.stub.bin, 'npx'), 0o644);
+    assert.equal(which('npx', { PATH: f.stub.bin }), null, 'not executable');
+  } finally { f.cleanup(); }
+});
+
+test('which on win32: PATHEXT shim wins over the extensionless sh shim', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'which-win-'));
+  try {
+    fs.writeFileSync(path.join(d, 'npx'), '#!/bin/sh\n');
+    // PATHEXT case on disk: Windows matches case-insensitively, the Linux test host does not.
+    fs.writeFileSync(path.join(d, 'npx.CMD'), '@echo off\r\n');
+    assert.equal(which('npx', { PATH: d, PATHEXT: '.COM;.EXE;.BAT;.CMD' }, 'win32'), path.join(d, 'npx.CMD'));
+    fs.rmSync(path.join(d, 'npx.CMD'));
+    assert.equal(which('npx', { PATH: d, PATHEXT: '.COM;.EXE;.BAT;.CMD' }, 'win32'), null);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+// ---------------------------------------------------------------------------
+// --install-tools (BOOT-006): local HTTP server fixture, no real network.
+// ---------------------------------------------------------------------------
+const KEY = `${process.platform}-${process.arch}`;
+async function rtkServer(t, { version = '1.3.0', lockSha, sumsSha, sumsName } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-rtk-test-'));
+  const src = path.join(root, 'src', 'rtk-oss-test'), www = path.join(root, 'www'), fac = path.join(root, 'factory'), home = path.join(root, 'home');
+  write(path.join(src, 'rtk'), `#!/bin/sh\necho "rtk ${version}"\n`);
+  fs.chmodSync(path.join(src, 'rtk'), 0o755);
+  write(path.join(src, 'README.md'), 'r\n');
+  fs.mkdirSync(www);
+  const file = 'rtk-oss-test.tar.gz';
+  assert.equal(spawnSync('tar', ['-czf', path.join(www, file), '-C', path.dirname(src), 'rtk-oss-test']).status, 0);
+  const real = sha256(fs.readFileSync(path.join(www, file)));
+  fs.writeFileSync(path.join(www, 'checksums.txt'), `${'0'.repeat(64)}  other.zip\n${sumsSha ?? real}  ${sumsName ?? file}\n`);
+  write(path.join(fac, 'tools.lock.json'), JSON.stringify({ tools: { rtk: { version: '1.3.0', assets: { [KEY]: { file, sha256: lockSha ?? real } } } } }));
+  const hits = [];
+  const server = http.createServer((req, res) => {
+    hits.push(req.url);
+    const p = path.join(www, path.basename(req.url));
+    if (!fs.existsSync(p)) { res.statusCode = 404; return res.end(); }
+    res.end(fs.readFileSync(p));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.close(); fs.rmSync(root, { recursive: true, force: true }); });
+  const base = `http://127.0.0.1:${server.address().port}/dl`;
+  const dest = path.join(home, '.local', 'bin', 'rtk');
+  const install = (extra = {}) => installTools({ factory: fac, home, env: { PATH: '/usr/bin:/bin' }, base, ...extra });
+  return { fac, home, www, hits, dest, install, file };
+}
+const quiet = async (fn) => {
+  const { log, error } = console;
+  const out = [];
+  console.log = console.error = (...a) => out.push(a.join(' '));
+  try { return { code: await fn(), out: out.join('\n') }; } finally { Object.assign(console, { log, error }); }
+};
+const noWin = isWin && 'POSIX tar.gz + sh fixture';
+
+test('--install-tools: downloads, verifies both hashes, installs 0755, then no-op', { skip: noWin }, async (t) => {
+  const s = await rtkServer(t);
+  const r = await quiet(() => s.install());
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(s.hits.sort(), ['/dl/checksums.txt', `/dl/${s.file}`]);
+  assert.equal(fs.statSync(s.dest).mode & 0o777, 0o755);
+  assert.equal(spawnSync(s.dest, ['--version'], { encoding: 'utf8' }).stdout.trim(), 'rtk 1.3.0');
+  assert.match(r.out, /matches tools\.lock\.json and checksums\.txt/);
+  assert.match(r.out, /NOTE .* is not on PATH/);
+  assert.deepEqual(fs.readdirSync(path.dirname(s.dest)), ['rtk'], 'no temp files left');
+  s.hits.length = 0;
+  const r2 = await quiet(() => s.install());
+  assert.equal(r2.code, 0);
+  assert.match(r2.out, /already installed/);
+  assert.deepEqual(s.hits, [], 'no download when the pinned version is installed');
+  // On PATH: no hint.
+  const r3 = await quiet(() => s.install({ env: { PATH: `${path.dirname(s.dest)}:/usr/bin` } }));
+  assert.doesNotMatch(r3.out, /NOTE/);
+});
+
+test('--install-tools: lock mismatch, checksums mismatch, missing entry, 404 -> exit 1, nothing installed', { skip: noWin }, async (t) => {
+  for (const [opts, re] of [
+    [{ lockSha: 'a'.repeat(64) }, /CHECKSUM_MISMATCH .*tools\.lock\.json a{64}/],
+    [{ sumsSha: 'b'.repeat(64) }, /CHECKSUM_MISMATCH .*checksums\.txt b{64}/],
+    [{ sumsName: 'rtk-oss-other.tar.gz' }, /CHECKSUM_MISMATCH .*checksums\.txt no entry/],
+  ]) {
+    const s = await rtkServer(t, opts);
+    const r = await quiet(() => s.install());
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, re);
+    assert.match(r.out, /nothing installed/);
+    assert.ok(!fs.existsSync(path.join(s.home, '.local')), 'nothing written under HOME');
+  }
+  const s = await rtkServer(t);
+  fs.rmSync(path.join(s.www, 'checksums.txt'));
+  const r = await quiet(() => s.install());
+  assert.equal(r.code, 1);
+  assert.match(r.out, /download failed: GET .*checksums\.txt: HTTP 404; nothing installed/);
+  assert.ok(!fs.existsSync(path.join(s.home, '.local')));
+});
+
+test('--install-tools: binary reporting another version is rejected before placing it', { skip: noWin }, async (t) => {
+  const s = await rtkServer(t, { version: '9.9.9' });
+  const r = await quiet(() => s.install());
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /does not report version 1\.3\.0/);
+  assert.ok(!fs.existsSync(s.dest));
+});
+
+test('--install-tools: existing rtk of another version is kept unless --force', { skip: noWin }, async (t) => {
+  const s = await rtkServer(t);
+  write(s.dest, '#!/bin/sh\necho "rtk 1.2.0"\n');
+  fs.chmodSync(s.dest, 0o755);
+  const before = fs.readFileSync(s.dest);
+  const r = await quiet(() => s.install());
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /exists and is not rtk-oss 1\.3\.0 \(its --version: rtk 1\.2\.0\); nothing installed/);
+  assert.match(r.out, /--install-tools --force/);
+  assert.deepEqual(s.hits, [], 'no download');
+  assert.deepEqual(fs.readFileSync(s.dest), before, 'existing rtk untouched');
+  // Unrelated tool without --version output: same refusal.
+  write(s.dest, '#!/bin/sh\nexit 3\n');
+  assert.match((await quiet(() => s.install())).out, /its --version: no output/);
+  const f = await quiet(() => s.install({ force: true }));
+  assert.equal(f.code, 0, f.out);
+  assert.equal(spawnSync(s.dest, ['--version'], { encoding: 'utf8' }).stdout.trim(), 'rtk 1.3.0');
+});
+
+test('exec on win32: cmd.exe metachars are refused without spawning', () => {
+  for (const a of ['a"b', '%PATH%', 'x^y', 'a&b', 'a|b', 'a<b', 'a>b', '!X!']) {
+    const r = exec('C:\\bin\\claude.cmd', ['plugin', a], { platform: 'win32' });
+    assert.equal(r.status, null, a);
+    assert.match(r.error.message, /refused to run through cmd\.exe/, a);
+  }
+  assert.match(exec('C:\\a%b\\npx.cmd', [], { platform: 'win32' }).error.message, /refused/, 'cmd path checked too');
+});
+
+test('mcpProbe: npx missing or unsafe on win32 -> not ok, no spawn', () => {
+  assert.deepEqual(mcpProbe('1.0.0', 1000, null), { ok: false, msg: 'npx not on PATH' });
+  assert.match(mcpProbe('1.0.0', 1000, 'C:\\a%b\\npx.cmd', 'win32').msg, /refused to run through cmd\.exe/);
+});
+
+test('checkClaude: global rtk hook + enabled plugin rtk hook -> DUPLICATE_RTK_HOOK (fake HOME)', () => {
+  const f = cgFixture();
+  const home = path.join(f.p2, 'fake-home');
+  try {
+    write(path.join(f.p2, '.claude', 'settings.json'), JSON.stringify({ extraKnownMarketplaces: { 'opencode-agents': { source: { source: 'directory', path: './.factory' } } }, enabledPlugins: { 'opencode-agents@opencode-agents': true } }));
+    const gs = path.join(home, '.claude', 'settings.json');
+    const dup = () => checkClaude(f.fac, f.p2, home).filter((i) => /^DUPLICATE_RTK_HOOK/.test(i.line));
+    write(gs, JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'rtk hook claude' }] }] } }));
+    assert.equal(globalRtkHook(home), true);
+    write(gs, JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: '~/.claude/hooks/rtk-rewrite.sh' }] }] } }));
+    assert.equal(globalRtkHook(home), true, 'older rtk-rewrite wrapper counts as a global rtk hook');
+    write(gs, JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'rtk hook claude' }] }] } }));
+    assert.deepEqual(dup(), [], 'factory without the plugin rtk hook: no warning');
+    write(path.join(f.fac, 'claude', 'hooks.json'), JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/claude/hooks/rtk-hook.mjs'] }] }] } }));
+    const d = dup();
+    assert.equal(d.length, 1);
+    assert.equal(d[0].level, 'warn');
+    assert.match(d[0].fix.join('\n'), /rtk init -g --uninstall/);
+    write(gs, JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: '/home/u/.local/bin/rtk', args: ['hook', 'claude'] }] }] } }));
+    assert.equal(dup().length, 1, 'absolute path + args form');
+    for (const g of ['{}', 'not json', JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ command: 'rtk gain' }] }] } })]) {
+      write(gs, g);
+      assert.deepEqual(dup(), [], g);
+    }
+    write(gs, JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ command: 'rtk hook claude' }] }] } }));
+    write(path.join(f.p2, '.claude', 'settings.json'), JSON.stringify({ enabledPlugins: { 'opencode-agents@opencode-agents': false } }));
+    assert.deepEqual(dup(), [], 'plugin disabled');
+  } finally { f.cleanup(); }
+});
+
+test('--install-tools: unsupported platform (win32 arm64) -> clear message, exit 1, no download', async (t) => {
+  let fetched = false;
+  const orig = globalThis.fetch;
+  globalThis.fetch = () => { fetched = true; throw new Error('no network in tests'); };
+  t.after(() => { globalThis.fetch = orig; });
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-rtk-unsup-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  // Real lock: Windows arm64 has no rtk-oss asset (ADR-0005 decision 6).
+  const r = await quiet(() => installTools({ platform: 'win32', arch: 'arm64', home, env: {} }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /UNSUPPORTED rtk-oss 1\.3\.0 has no build for win32-arm64 .*nothing installed/);
+  assert.equal(fetched, false);
+  assert.deepEqual(fs.readdirSync(home), []);
+});
+
+test('real tools.lock.json: rtk-oss 1.3.0 assets for every supported target, sha256 hex', () => {
+  const rtk = JSON.parse(fs.readFileSync(path.join(BIN, '..', 'tools.lock.json'), 'utf8')).tools.rtk;
+  assert.equal(rtk.edition, 'rtk-oss');
+  assert.deepEqual(Object.keys(rtk.assets).sort(), ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']);
+  for (const a of Object.values(rtk.assets)) {
+    assert.match(a.file, /^rtk-oss-/);
+    assert.match(a.sha256, /^[0-9a-f]{64}$/);
+  }
+});
+
+// AC-4: --install-tools only runs from the explicit CLI flag; hook code paths never reach it.
+test('--install-tools is never reachable from hook mode (source grep)', () => {
+  const src = fs.readFileSync(path.join(BIN, 'factory-init.mjs'), 'utf8');
+  const calls = [...src.matchAll(/installTools\(/g)].map((m) => src.slice(src.lastIndexOf('\n', m.index) + 1, src.indexOf('\n', m.index)).trim());
+  assert.deepEqual(calls, [
+    "export const MODES = { '--check': (opts) => check(opts), '--sync': (opts) => sync(opts), '--install-tools': (opts) => installTools({ force: opts.force }) };",
+    'export async function installTools({ factory = FACTORY_ROOT, platform = process.platform, arch = process.arch, home = os.homedir(), env = process.env, base, force = false } = {}) {',
+  ]);
+  const body = (name) => { const i = src.indexOf(`export function ${name}(`); return src.slice(i, src.indexOf('\n}\n', i)); };
+  for (const fn of ['hookSync', 'sync']) assert.doesNotMatch(body(fn), /installTools|fetch\(|--install-tools/, fn);
+  assert.doesNotMatch(body('hookSync'), /MODES/);
 });

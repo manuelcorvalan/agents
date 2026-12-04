@@ -6,11 +6,11 @@
 //   node bin/factory-init.mjs --check [project]   read-only drift report (default project: .)
 //   node bin/factory-init.mjs --sync [project]    write owned copies + create-only user files
 //   node bin/factory-init.mjs --sync --hook [project]   trigger mode: quiet, always exits 0 (ADR-0005)
+//   node bin/factory-init.mjs --install-tools     download + verify the pinned rtk-oss into the user PATH
 //   node bin/factory-init.mjs --help
 //
 // Exit codes: 0 = no drift / sync clean (warnings allowed), 1 = drift / sync left problems, 2 = usage error.
-// Not implemented yet (later stories): Claude steps of --sync (BOOT-005),
-// --install-tools (BOOT-006), --global. They are rejected as usage errors.
+// Not implemented yet (later stories): --global. It is rejected as a usage error.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,11 +26,19 @@ const IS_WIN = process.platform === 'win32';
 const USAGE = `Usage:
   node bin/factory-init.mjs --check [project]   read-only drift report (no writes)
   node bin/factory-init.mjs --sync [project]    copy OpenCode files into <project>/.opencode/,
-                                                create .env/templates/.envrc if missing, update .gitignore
+                                                create .env/templates/.envrc if missing, update .gitignore,
+                                                register the Claude Code plugin (local marketplace + project
+                                                install), pre-warm codegraph and run codegraph init if missing
   node bin/factory-init.mjs --sync --hook [project]
                                                 trigger mode: no stdout, one stderr line if anything
                                                 changed or is wrong, always exit 0;
-                                                FACTORY_NO_AUTOSYNC=1 makes it a read-only check
+                                                FACTORY_NO_AUTOSYNC=1 makes it a read-only check;
+                                                never runs claude, npx or any download
+  node bin/factory-init.mjs --install-tools     download the pinned rtk-oss build, verify sha256 against
+                                                tools.lock.json and upstream checksums.txt, install to
+                                                ~/.local/bin (Linux/macOS) or %LOCALAPPDATA%\\Programs\\rtk (Windows);
+                                                refuses to replace an existing rtk of another version
+  node bin/factory-init.mjs --install-tools --force   same, replacing whatever rtk is at the destination
   node bin/factory-init.mjs --help
 
 Exit codes: 0 = no drift / clean sync, 1 = drift / sync left problems, 2 = usage error.`;
@@ -38,13 +46,15 @@ Exit codes: 0 = no drift / clean sync, 1 = drift / sync left problems, 2 = usage
 // ---------------------------------------------------------------------------
 // Arg parser. Add new modes to MODES.
 // ---------------------------------------------------------------------------
-export const MODES = { '--check': (opts) => check(opts), '--sync': (opts) => sync(opts) };
+// --install-tools is explicit only: hook mode accepts --sync alone (parseArgs) and sync() never calls it.
+export const MODES = { '--check': (opts) => check(opts), '--sync': (opts) => sync(opts), '--install-tools': (opts) => installTools({ force: opts.force }) };
 
 export function parseArgs(argv) {
-  const out = { mode: null, project: null, hook: false, error: null };
+  const out = { mode: null, project: null, hook: false, force: false, error: null };
   for (const a of argv) {
     if (a === '-h' || a === '--help') return { ...out, mode: '--help' };
     if (a === '--hook') { out.hook = true; continue; }
+    if (a === '--force') { out.force = true; continue; }
     if (a.startsWith('-')) {
       if (!(a in MODES)) return { ...out, error: `unknown option: ${a}` };
       if (out.mode) return { ...out, error: `only one mode allowed (got ${out.mode} and ${a})` };
@@ -56,6 +66,7 @@ export function parseArgs(argv) {
   }
   if (!out.mode) return { ...out, error: 'missing mode (e.g. --check)' };
   if (out.hook && out.mode !== '--sync') return { ...out, error: '--hook is only valid with --sync' };
+  if (out.force && out.mode !== '--install-tools') return { ...out, error: '--force is only valid with --install-tools' };
   return { ...out, project: path.resolve(out.project ?? '.') };
 }
 
@@ -83,6 +94,8 @@ const selfCmd = (args) => `node ${q(SCRIPT)} ${args}`;
 // Manifest: { factorySha, prewarmedPin?, files: { "<project-relative posix path>": sha256 } }
 // prewarmedPin: codegraph version the last explicit --sync handled (never set by --hook).
 // ---------------------------------------------------------------------------
+export const manifestText = (sha, prewarmedPin, files) => `${JSON.stringify({ factorySha: sha, prewarmedPin, files }, null, 2)}\n`;
+
 export function readManifest(project) {
   try {
     const m = JSON.parse(fs.readFileSync(path.join(project, MANIFEST), 'utf8'));
@@ -302,13 +315,167 @@ export function checkTools(factory, probe = toolVersion) {
 }
 
 // ---------------------------------------------------------------------------
+// External commands (claude, npx): PATH lookup and spawn.
+// ---------------------------------------------------------------------------
+// Absolute path of cmd on PATH (PATHEXT on Windows), or null. Lets a missing tool become a hint, not a spawn error.
+export function which(cmd, env = process.env, platform = process.platform) {
+  const win = platform === 'win32';
+  // win32: PATHEXT only; npm/Node also ship extensionless sh shims next to the .cmd that cmd.exe cannot run.
+  const exts = win ? (env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean) : [''];
+  for (const dir of (env.PATH ?? env.Path ?? '').split(win ? ';' : ':')) {
+    if (!dir) continue;
+    for (const e of exts) {
+      const p = path.join(dir, cmd + e);
+      try { if (fs.statSync(p).isFile()) { if (!win) fs.accessSync(p, fs.constants.X_OK); return p; } } catch { /* next */ }
+    }
+  }
+  return null;
+}
+
+// Windows: npm installs claude/npx as .cmd shims, which spawn can only start through a shell (Node >= 20
+// refuses .cmd without one; BOOT-000: raw spawn('npx') is ENOENT), so args are quoted with q() and joined.
+// cmd is an absolute path from which(): cmd.exe would otherwise run a claude.cmd from the cwd first.
+// cmd.exe ignores the \" escape and expands %VAR% (and !VAR! under delayed expansion) even inside quotes,
+// so any arg with a cmd metachar is refused (no spawn) rather than escaped: our args are fixed words and
+// paths, where these chars never occur legitimately, and a reject cannot be subtly wrong like an escaper.
+export const WIN_UNSAFE = /["%^&|<>!]/;
+export function exec(cmd, args, { cwd, timeout = 600000, platform = process.platform } = {}) {
+  const o = { cwd, encoding: 'utf8', timeout, stdio: ['ignore', 'pipe', 'pipe'] };
+  if (platform !== 'win32') return spawnSync(cmd, args, o);
+  const bad = [cmd, ...args].find((a) => WIN_UNSAFE.test(a));
+  if (bad !== undefined) return { status: null, error: new Error(`refused to run through cmd.exe: argument has one of " % ^ & | < > ! (${bad})`) };
+  return spawnSync([cmd, ...args].map((a) => q(a, true)).join(' '), { ...o, shell: true });
+}
+const lastLine = (r) => (r.error?.message ?? `${r.stderr ?? ''}\n${r.stdout ?? ''}`).trim().split('\n').filter(Boolean).pop() ?? `exit ${r.status}`;
+
+// ---------------------------------------------------------------------------
+// Claude Code wiring + codegraph (BOOT-005). Owned keys in the committed project settings.
+// ---------------------------------------------------------------------------
+export const MARKETPLACE = 'opencode-agents';
+export const PLUGIN = 'opencode-agents@opencode-agents';
+export const CODEGRAPH_PIN = /@colbymchenry\/codegraph@(\d+\.\d+\.\d+)(?=["'\s]|$)/;
+export function codegraphPin(factory) {
+  try { return CODEGRAPH_PIN.exec(fs.readFileSync(path.join(factory, 'opencode.json'), 'utf8'))?.[1] ?? null; } catch { return null; }
+}
+const isAbs = (p) => path.isAbsolute(p) || /^[a-zA-Z]:[\\/]/.test(p) || p.startsWith('\\\\');
+
+// True if ~/.claude/settings.json registers a hook that runs `rtk hook ...` (what `rtk init -g` writes) or an older `rtk-rewrite` script.
+export function globalRtkHook(home) {
+  let g = null;
+  try { g = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8')); } catch { return false; }
+  return Object.values(g?.hooks ?? {}).flat().flatMap((m) => m?.hooks ?? [])
+    .some((h) => /\brtk(\.exe)?["']?\s+hook\b|rtk-rewrite/.test(`${h?.command ?? ''} ${[h?.args ?? []].flat().join(' ')}`));
+}
+
+export function checkClaude(factory, project, home = os.homedir()) {
+  const items = [];
+  const sp = path.join(project, '.claude', 'settings.json');
+  const sync = selfCmd(`--sync ${q(project)}`);
+  let s = null;
+  try { s = JSON.parse(fs.readFileSync(sp, 'utf8')); } catch (e) {
+    items.push(e.code === 'ENOENT'
+      ? { level: 'warn', line: 'CLAUDE_SETTINGS_MISSING .claude/settings.json (plugin not wired for Claude Code)', fix: sync }
+      : { level: 'fail', line: `INVALID_JSON .claude/settings.json (${e.message})`, fix: `fix the JSON in ${q(sp)}` });
+  }
+  if (s) {
+    // marketplace add --scope project writes the absolute path into committed settings (BOOT-000).
+    for (const [name, m] of Object.entries(s.extraKnownMarketplaces ?? {})) {
+      const p = m?.source?.path;
+      if (typeof p === 'string' && isAbs(p)) {
+        items.push({ level: 'fail', line: `ABSOLUTE_MARKETPLACE_PATH ${name}: ${p} (machine-specific path in committed .claude/settings.json)`, fix: [`remove extraKnownMarketplaces.${name} from ${q(sp)}`, sync] });
+      }
+    }
+    if (!s.extraKnownMarketplaces?.[MARKETPLACE] || s.enabledPlugins?.[PLUGIN] !== true) {
+      items.push({ level: 'warn', line: `CLAUDE_SETTINGS_INCOMPLETE .claude/settings.json lacks the ${MARKETPLACE} marketplace or ${PLUGIN}`, fix: sync });
+    }
+    // The plugin's PreToolUse hook already pipes Bash through `rtk hook claude`; a global one runs it twice.
+    let pluginHooks = '';
+    try { pluginHooks = fs.readFileSync(path.join(factory, 'claude', 'hooks.json'), 'utf8'); } catch { /* no plugin hooks */ }
+    if (s.enabledPlugins?.[PLUGIN] === true && pluginHooks.includes('rtk-hook') && globalRtkHook(home)) {
+      const gs = path.join(home, '.claude', 'settings.json');
+      items.push({ level: 'warn', line: `DUPLICATE_RTK_HOOK ${gs} has a global \`rtk hook\` and the ${PLUGIN} plugin runs its own`, fix: [
+        `remove the \`rtk hook\` entry under hooks.PreToolUse in ${q(gs)}`,
+        'or: rtk init -g --uninstall (also removes ~/.claude/RTK.md, its @RTK.md line in CLAUDE.md and the global OpenCode rtk plugin)',
+      ] });
+    }
+  }
+  // plugin.json `agents` must list files (a directory string fails validation; BOOT-000).
+  const pj = path.join(factory, '.claude-plugin', 'plugin.json');
+  if (fs.existsSync(pj)) {
+    const listed = [JSON.parse(fs.readFileSync(pj, 'utf8')).agents ?? []].flat();
+    const norm = new Set();
+    for (const a of listed) {
+      const rel = String(a).replace(/^\.\//, '');
+      norm.add(rel);
+      if (!fs.statSync(path.join(factory, ...rel.split('/')), { throwIfNoEntry: false })?.isFile()) {
+        items.push({ level: 'fail', line: `PLUGIN_AGENT_MISSING ${a} (listed in .claude-plugin/plugin.json)`, fix: 'restore the file or remove it from plugin.json agents' });
+      }
+    }
+    let files = [];
+    try { files = fs.readdirSync(path.join(factory, 'claude', 'agents')).filter((n) => n.endsWith('.md')); } catch { /* none */ }
+    for (const n of files.sort()) {
+      if (!norm.has(`claude/agents/${n}`)) items.push({ level: 'warn', line: `PLUGIN_AGENT_UNLISTED claude/agents/${n} (not in plugin.json agents, not loaded)`, fix: 'add it to .claude-plugin/plugin.json agents' });
+    }
+  }
+  if (!items.some((i) => i.level !== 'ok')) items.push({ level: 'ok', line: 'OK claude settings and plugin agents' });
+  return items;
+}
+
+// Spawns the pinned codegraph MCP server and waits for the JSON-RPC initialize response (cold npx start
+// races the 30 s MCP timeout; BOOT-000). Runs in a child node so a sync caller gets control back as soon as
+// the server answers. Returns { ok, msg }.
+const PROBE_SRC = `
+const { spawn } = require('node:child_process');
+const [pin, ms, npx] = process.argv.slice(1);
+const win = process.platform === 'win32';
+const args = ['-y', '@colbymchenry/codegraph@' + pin, 'serve', '--mcp'];
+const p = spawn(win ? ['"' + npx + '"', ...args].join(' ') : npx, win ? [] : args, { stdio: ['pipe', 'pipe', 'ignore'], shell: win });
+const t0 = Date.now(); let out = '';
+const done = (code, msg) => { console.log(msg); try { p.kill(); } catch {} process.exit(code); };
+p.on('error', (e) => done(1, 'spawn npx failed: ' + e.code));
+p.stdout.on('data', (d) => { out += d; if (out.includes('"result"')) done(0, 'initialize answered in ' + (Date.now() - t0) + ' ms'); });
+p.on('close', (c) => done(1, 'server exited (' + c + ') before answering initialize'));
+p.stdin.on('error', () => {});
+p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'factory-init', version: '0' } } }) + '\\n');
+setTimeout(() => done(1, 'no initialize response within ' + ms + ' ms'), +ms);
+`;
+// npx is resolved here (absolute path) so the child's cmd.exe never does a cwd-first lookup; pin is
+// CODEGRAPH_PIN-validated semver, so only the npx path needs the cmd.exe metachar check.
+export function mcpProbe(pin, ms = 25000, npx = which('npx'), platform = process.platform) {
+  if (!npx) return { ok: false, msg: 'npx not on PATH' };
+  if (platform === 'win32' && WIN_UNSAFE.test(npx)) return { ok: false, msg: `refused to run through cmd.exe: npx path has one of " % ^ & | < > ! (${npx})` };
+  const r = spawnSync(process.execPath, ['-e', PROBE_SRC, pin, String(ms), npx], { encoding: 'utf8', timeout: ms + 5000 });
+  return { ok: r.status === 0, msg: (r.stdout || r.error?.message || `exit ${r.status}`).trim() };
+}
+
+const npxFix = (pin, sync) => [
+  `if it says "not found" or hangs: delete the @colbymchenry/codegraph entry under the _npx folder of \`npm config get cache\``,
+  sync,
+  `if it keeps failing: npm i -g @colbymchenry/codegraph@${pin}`,
+];
+
+export function checkCodegraph(factory, project, probe = mcpProbe) {
+  const pin = codegraphPin(factory);
+  if (!pin) return [{ level: 'ok', line: 'SKIP codegraph (no pinned @colbymchenry/codegraph in opencode.json)' }];
+  const sync = selfCmd(`--sync ${q(project)}`);
+  const items = [];
+  const m = readManifest(project);
+  if (m && m.prewarmedPin !== pin) items.push({ level: 'warn', line: `CODEGRAPH_PIN pre-warmed ${m.prewarmedPin ?? 'none'}, factory pins ${pin}`, fix: sync });
+  const r = probe(pin);
+  items.push(r.ok ? { level: 'ok', line: `OK codegraph ${pin} MCP ${r.msg}` } : { level: 'warn', line: `CODEGRAPH_MCP_PROBE ${pin}: ${r.msg}`, fix: npxFix(pin, sync) });
+  return items;
+}
+
+// ---------------------------------------------------------------------------
 // --check: read-only. Add new probes to the sections list.
 // ---------------------------------------------------------------------------
-// tools: false skips the version probes (hook mode spawns nothing but git, ADR-0005 safeguard 4).
-export function check({ project, factory = FACTORY_ROOT, home = os.homedir(), env = process.env, probe, tools = true, notes }) {
+// tools: false skips the version, Claude and MCP probes (hook mode spawns nothing but git, ADR-0005 safeguard 4).
+export function check({ project, factory = FACTORY_ROOT, home = os.homedir(), env = process.env, probe, probeMcp, tools = true, notes }) {
   const sections = [
     ...(tools ? [['tools', () => checkTools(factory, probe)]] : []),
     ['manifest', () => checkManifest(factory, project)],
+    // Hook mode (tools: false) stays quiet about Claude wiring: OpenCode-only projects have no settings.json.
+    ...(tools ? [['claude', () => checkClaude(factory, project, home)], ['codegraph', () => checkCodegraph(factory, project, probeMcp)]] : []),
     ['skills', () => checkSkills(factory, home, env)],
     ['vendored', () => checkVendored(factory)],
   ];
@@ -338,16 +505,14 @@ function report(sections, notes) {
 }
 
 // ---------------------------------------------------------------------------
-// --sync: the only writer (ADR-0005 "What --sync does", steps 1-5; Claude steps 6-7 are BOOT-005).
+// --sync: the only writer (ADR-0005 "What --sync does", steps 1-7; 6-7 explicit only).
 // Owned files are overwritten only while they still match the manifest; user files are create-only.
 // ---------------------------------------------------------------------------
-export const CODEGRAPH_PIN = /@colbymchenry\/codegraph@(\d+\.\d+\.\d+)(?=["'\s]|$)/;
 export const GITIGNORE_HEADER = '# factory-init: generated from .factory (ADR-0005)';
 export const GITIGNORE_LINES = ['/.env', ...PLAN_DIRS.map(([, d]) => `/${d}/`), '/.opencode/opencode.json', `/${MANIFEST}`];
 
 // hook: called by a SessionStart/direnv/plugin trigger (ADR-0005 safeguards). Steps 1-5 are already
-// owned-only/create-only, so hook mode only adds the codegraph pin report; Claude steps 6-7 (BOOT-005)
-// must skip when hook is set.
+// owned-only/create-only, so hook mode only adds the codegraph pin report; steps 6-7 (claude, npx) are skipped.
 export function sync({ project, factory = FACTORY_ROOT, platform = process.platform, hook = false, notes }) {
   const realProj = fs.realpathSync(project);
   const realFac = fs.realpathSync(factory);
@@ -379,17 +544,16 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
     written++;
   };
   const self = selfCmd(`--sync ${q(project)}`);
+  const facPin = codegraphPin(factory);
 
   const owned = () => {
     const items = [];
     const old = readManifest(project) ?? { files: {} };
     const files = {};
     const plans = plan(factory);
-    // Pre-warm is explicit-sync only (BOOT-005), so the manifest records the pin the last explicit --sync
-    // handled; hook mode warns every session until one runs, even after it updated opencode.json.
-    const pin = (p) => { try { return CODEGRAPH_PIN.exec(fs.readFileSync(p, 'utf8'))?.[1] ?? null; } catch { return null; } };
-    const facPin = plans['.opencode/opencode.json'] ? pin(plans['.opencode/opencode.json']) : null;
-    const prewarmedPin = hook ? old.prewarmedPin : facPin ?? undefined;
+    // Pre-warm is explicit-sync only, so the manifest keeps the pin the last successful pre-warm recorded
+    // (codegraph step below); hook mode warns every session until one runs, even after it updated opencode.json.
+    const prewarmedPin = old.prewarmedPin;
     if (hook && facPin && old.prewarmedPin !== facPin) items.push({ level: 'warn', line: `CODEGRAPH_PIN ${old.prewarmedPin ?? 'none'} -> ${facPin}: run ${self}`, fix: self });
     for (const [rel, src] of Object.entries(plans)) {
       const dst = abs(rel), had = old.files[rel];
@@ -420,7 +584,7 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
       files[rel] = had;
       items.push({ level: 'warn', line: `ORPHAN ${rel} (modified, not removed)`, fix: `review and delete ${q(dst)}` });
     }
-    const next = `${JSON.stringify({ factorySha: factorySha(factory), prewarmedPin, files }, null, 2)}\n`;
+    const next = manifestText(factorySha(factory), prewarmedPin, files);
     let prev = null;
     try { prev = fs.readFileSync(abs(MANIFEST), 'utf8'); } catch { /* first sync */ }
     if (prev !== next) put(MANIFEST, next);
@@ -463,10 +627,178 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
     return items;
   };
 
-  const { failed, warned } = report([['opencode', owned], ['user files', userFiles]], notes);
+  // Step 6 (explicit only): owned keys in the committed settings, then per-clone registration. Never
+  // `marketplace add --scope project`: it writes an absolute path into committed settings (BOOT-000).
+  const claude = () => {
+    const items = [];
+    let rel = path.relative(realProj, realFac).split(path.sep).join('/');
+    if (!rel.startsWith('../') && !isAbs(rel)) rel = `./${rel}`;
+    const sp = abs('.claude/settings.json');
+    let text = null, s = {};
+    try { text = fs.readFileSync(sp, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (text !== null) {
+      try { s = JSON.parse(text); } catch { s = null; }
+      if (!s || typeof s !== 'object' || Array.isArray(s)) return [{ level: 'fail', line: 'INVALID_JSON .claude/settings.json (not touched, plugin not registered)', fix: [`fix the JSON in ${q(sp)}`, self] }];
+    }
+    const before = JSON.stringify(s);
+    s.extraKnownMarketplaces = { ...s.extraKnownMarketplaces, [MARKETPLACE]: { source: { source: 'directory', path: rel } } };
+    s.enabledPlugins = { ...s.enabledPlugins, [PLUGIN]: true };
+    if (JSON.stringify(s) !== before) {
+      // Keep the file's indent and line endings; other keys and their order are untouched.
+      const indent = /\n([ \t]+)"/.exec(text ?? '')?.[1] ?? 2;
+      const eol = text?.includes('\r\n') ? '\r\n' : '\n';
+      put('.claude/settings.json', JSON.stringify(s, null, indent).replaceAll('\n', eol) + eol);
+      items.push({ level: 'ok', line: `SETTINGS .claude/settings.json (${MARKETPLACE} marketplace at ${rel}, ${PLUGIN} enabled)` });
+    }
+    const claudeBin = which('claude');
+    if (!claudeBin) {
+      items.push({ level: 'warn', line: 'CLAUDE_MISSING claude not on PATH; plugin not registered for this clone', fix: ['install Claude Code: https://code.claude.com/docs/en/setup', self] });
+      return items;
+    }
+    for (const args of [['plugin', 'marketplace', 'add', rel, '--scope', 'local'], ['plugin', 'install', PLUGIN, '--scope', 'project']]) {
+      const r = exec(claudeBin, args, { cwd: project, timeout: 300000 });
+      if (r.status !== 0) {
+        items.push({ level: 'fail', line: `CLAUDE_FAILED claude ${args.join(' ')}: ${lastLine(r)}`, fix: [`cd ${q(project)}`, `claude ${args.map((a) => q(a)).join(' ')}`] });
+        return items;
+      }
+      items.push({ level: 'ok', line: `OK claude ${args.join(' ')}` });
+    }
+    return items;
+  };
+
+  // Step 7 (explicit only): serial npx pre-warm so the first MCP start is warm, then `codegraph init` if the
+  // project has no index. Failures warn: the rest of the factory works without codegraph.
+  const codegraph = () => {
+    if (!facPin) return [];
+    const pkg = `@colbymchenry/codegraph@${facPin}`;
+    const npx = which('npx');
+    if (!npx) return [{ level: 'warn', line: `NPX_MISSING npx not on PATH; ${pkg} not pre-warmed`, fix: TOOL_FIX.node }];
+    const r = exec(npx, ['-y', pkg, '--version'], { cwd: project, timeout: 300000 });
+    if (r.status !== 0) return [{ level: 'warn', line: `CODEGRAPH_PREWARM_FAILED npx -y ${pkg} --version: ${lastLine(r)}`, fix: npxFix(facPin, self) }];
+    const items = [{ level: 'ok', line: `OK codegraph ${facPin} pre-warmed` }];
+    const m = readManifest(project);
+    if (m && m.prewarmedPin !== facPin) put(MANIFEST, manifestText(m.factorySha, facPin, m.files));
+    if (!lstat(abs('.codegraph'))) {
+      const i = exec(npx, ['-y', pkg, 'init', '-y'], { cwd: project });
+      items.push(i.status === 0
+        ? { level: 'ok', line: 'CREATED .codegraph/ (codegraph init)' }
+        : { level: 'warn', line: `CODEGRAPH_INIT_FAILED: ${lastLine(i)}`, fix: [`cd ${q(project)}`, `npx -y ${pkg} init -y`] });
+    }
+    return items;
+  };
+
+  const sections = [['opencode', owned], ['user files', userFiles]];
+  // ADR-0005 safeguard 4: hook mode never runs claude, npx or writes .claude/settings.json.
+  if (!hook) sections.push(['claude', claude], ['codegraph', codegraph]);
+  const { failed, warned } = report(sections, notes);
   if (written || removed) notes?.unshift(`${written} written, ${removed} removed`);
   console.log(`sync: ${written} written, ${removed} removed, ${failed} failed, ${warned} warnings`);
   return failed ? 1 : 0;
+}
+
+// ---------------------------------------------------------------------------
+// --install-tools (BOOT-006): pinned rtk-oss from the GitHub release into the user PATH. Explicit only.
+// ---------------------------------------------------------------------------
+// Windows user PATH via the registry, not setx (truncates at 1024 chars) nor
+// [Environment]::SetEnvironmentVariable (rewrites REG_EXPAND_SZ as REG_SZ, breaking %VAR% entries).
+// The dir comes in through the environment, so nothing is interpolated into the script.
+const PS_ADD_PATH = `
+$d = $env:FACTORY_RTK_DIR
+$k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+$p = [string]$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+if (($p -split ';') -contains $d) { 'PRESENT'; exit 0 }
+$k.SetValue('Path', ((@($p.TrimEnd(';'), $d) | Where-Object { $_ }) -join ';'), 'ExpandString')
+[Environment]::SetEnvironmentVariable('FACTORY_INIT_BROADCAST', $null, 'User')
+'ADDED'
+`;
+
+// base: release download URL; tests point it at a local server. The asset must still match tools.lock.json.
+export async function installTools({ factory = FACTORY_ROOT, platform = process.platform, arch = process.arch, home = os.homedir(), env = process.env, base, force = false } = {}) {
+  const pin = JSON.parse(fs.readFileSync(path.join(factory, 'tools.lock.json'), 'utf8')).tools?.rtk;
+  const key = `${platform}-${arch}`, asset = pin?.assets?.[key];
+  if (!asset) {
+    console.error(`factory-init: UNSUPPORTED rtk-oss ${pin?.version ?? '?'} has no build for ${key} (available: ${Object.keys(pin?.assets ?? {}).join(', ') || 'none'}); nothing installed`);
+    return 1;
+  }
+  if (!/^\d+\.\d+\.\d+$/.test(pin.version) || !/^[\w.-]+$/.test(asset.file) || !/^[0-9a-f]{64}$/.test(asset.sha256)) {
+    console.error(`factory-init: invalid rtk entry in tools.lock.json (${key}); nothing installed`); return 1;
+  }
+  const win = platform === 'win32', exe = win ? 'rtk.exe' : 'rtk';
+  const dir = win ? path.join(env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs', 'rtk') : path.join(home, '.local', 'bin');
+  const dest = path.join(dir, exe);
+  const isPin = (bin) => { const v = parseVersion(toolVersion(bin)); return !!v && cmpVersion(v, parseVersion(pin.version)) === 0; };
+
+  if (isPin(dest)) console.log(`OK rtk ${pin.version} already installed at ${dest}`);
+  else {
+    // Never silently replace a user's own rtk (another edition/version, or an unrelated tool named rtk).
+    if (!force && fs.lstatSync(dest, { throwIfNoEntry: false })) {
+      console.error(`factory-init: ${dest} exists and is not rtk-oss ${pin.version} (its --version: ${toolVersion(dest) ?? 'no output'}); nothing installed\n  fix: ${selfCmd('--install-tools --force')} to replace it, or move it away`);
+      return 1;
+    }
+    base ??= `https://github.com/rtk-ai/rtk/releases/download/v${pin.version}`;
+    const get = async (name) => {
+      const url = `${base}/${name}`;
+      const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(180000) });
+      if (!res.ok) throw new Error(`GET ${url}: HTTP ${res.status}`);
+      // No https -> http downgrade on redirect.
+      if (new URL(base).protocol === 'https:' && new URL(res.url).protocol !== 'https:') throw new Error(`GET ${url}: redirected to non-HTTPS ${res.url}`);
+      return Buffer.from(await res.arrayBuffer());
+    };
+    let buf, sums;
+    try { [buf, sums] = await Promise.all([get(asset.file), get('checksums.txt')]); } catch (e) {
+      console.error(`factory-init: download failed: ${e.message}; nothing installed`); return 1;
+    }
+    const got = sha256(buf);
+    const upstream = sums.toString('utf8').split(/\r?\n/)
+      .map((l) => /^([0-9a-fA-F]{64})\s+\*?(\S+)$/.exec(l.trim()))
+      .find((m) => m && path.posix.basename(m[2]) === asset.file)?.[1].toLowerCase();
+    if (got !== asset.sha256 || got !== upstream) {
+      console.error(`factory-init: CHECKSUM_MISMATCH ${asset.file}: downloaded ${got}, tools.lock.json ${asset.sha256}, checksums.txt ${upstream ?? 'no entry'}; nothing installed`);
+      return 1;
+    }
+    console.log(`OK ${asset.file} sha256 ${got} (matches tools.lock.json and checksums.txt)`);
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-rtk-'));
+    try {
+      const arc = path.join(tmp, asset.file), out = path.join(tmp, 'x');
+      fs.writeFileSync(arc, buf);
+      fs.mkdirSync(out);
+      // No shell. Windows 10 1803+ ships bsdtar as System32\tar.exe, which reads zip; the full path keeps Git
+      // Bash's GNU tar (no zip support, C: parsed as a remote host) from winning. No PowerShell policy issues.
+      const tar = win ? path.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+      const x = spawnSync(tar, [win ? '-xf' : '-xzf', arc, '-C', out], { encoding: 'utf8', timeout: 120000 });
+      if (x.status !== 0) throw new Error(`extract failed: ${lastLine(x)}`);
+      const found = [];
+      walk(out, '', true, found);
+      const bins = found.filter(([, p]) => path.basename(p) === exe);
+      if (bins.length !== 1) throw new Error(`expected one ${exe} in ${asset.file}, found ${bins.length}`);
+      const bin = bins[0][1];
+      if (!win) fs.chmodSync(bin, 0o755);
+      if (!isPin(bin)) throw new Error(`extracted ${exe} does not report version ${pin.version}`);
+      // Atomic place: copy next to the target, then rename over it.
+      fs.mkdirSync(dir, { recursive: true });
+      const t = `${dest}.factory-tmp-${process.pid}`;
+      fs.copyFileSync(bin, t);
+      if (!win) fs.chmodSync(t, 0o755);
+      try { fs.renameSync(t, dest); } catch (e) { fs.rmSync(t, { force: true }); throw e; }
+    } catch (e) {
+      console.error(`factory-init: ${e.message}; rtk not installed`); return 1;
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+    console.log(`INSTALLED rtk-oss ${pin.version} -> ${dest}`);
+  }
+
+  if (win) {
+    const ps = path.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const r = spawnSync(ps, ['-NoProfile', '-NonInteractive', '-Command', PS_ADD_PATH], { encoding: 'utf8', timeout: 60000, env: { ...env, FACTORY_RTK_DIR: dir } });
+    if (r.status !== 0) { console.error(`factory-init: could not add ${dir} to the user PATH: ${lastLine(r)}\n  fix: add ${dir} to Path in "Edit environment variables for your account"`); return 1; }
+    if (r.stdout.includes('ADDED')) console.log(`PATH added ${dir} to the user PATH; open a new terminal`);
+  } else if (!(env.PATH ?? '').split(':').includes(dir)) {
+    console.log(`NOTE ${dir} is not on PATH; add to your shell profile: export PATH="$HOME/.local/bin:$PATH"`);
+  }
+  const first = which('rtk', env, platform);
+  if (first && path.resolve(first) !== path.resolve(dest)) console.log(`WARN another rtk comes first on PATH: ${first} (rtk-oss pin is ${dest})`);
+  return 0;
 }
 
 // --sync --hook: never fails the session (always 0), stdout stays empty (SessionStart stdout can reach the
@@ -510,5 +842,6 @@ export function main(argv) {
 // Node realpaths the main module, so compare realpaths: a symlinked launch (or macOS /var -> /private/var) must still run.
 const launched = () => { try { return pathToFileURL(fs.realpathSync(process.argv[1])).href; } catch { return null; } };
 if (process.argv[1] && launched() === import.meta.url) {
-  process.exitCode = main(process.argv.slice(2));
+  // --install-tools is async (fetch); the other modes return a number.
+  Promise.resolve(main(process.argv.slice(2))).then((code) => { process.exitCode = code; });
 }
