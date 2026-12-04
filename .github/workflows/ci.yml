@@ -1,132 +1,92 @@
-# =============================================================================
-# CI/CD pipeline — GitHub Actions (reference template)
-# =============================================================================
-# Generic Node.js template for the opencode-agents software factory.
-# Adapt the `# ADAPT:` markers to your project (runtime, package manager,
-# lint/test commands). The gate jobs (secret-scan + audit) are stack-agnostic.
-#
-# Required checks (block merge): set them in GitHub →
-#   Settings → Branches → Branch protection → "Require status checks"
-#   Enable: lint, test, secret-scan, audit.
-# A PR cannot merge until all four checks are green.
-# =============================================================================
-
+# Factory CI (ADR-0005 migration step 9, BOOT-018). The repo has no package.json (ADR-0004), so there is no
+# lint/build/npm audit job here; the downstream Node template lives in templates/ci.yml.
+# Required checks for main: secret-scan + every bootstrap leg.
 name: CI
 
 on:
+  push:
+    branches: [main, feature/auto-bootstrap]
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  workflow_dispatch:
 
-# Least-privilege: read-only by default; write only where required.
 permissions:
   contents: read
-  # ADAPT: only if the job pushes artifacts/tags (e.g. release job).
-  # contents: write
 
-# Prevent redundant concurrent runs on the same branch.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Pinned CLIs (same pins as the BOOT-000 spike). Bump deliberately.
+  CLAUDE_VERSION: 2.1.336
+  OPENCODE_VERSION: 2.4.4
+
 jobs:
-  # ---------------------------------------------------------------------------
-  # Lint — block if the formatter/linter is dirty.
-  # ---------------------------------------------------------------------------
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      # ADAPT: replace with your runtime (e.g. actions/setup-python, -go, -java).
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      # ADAPT: replace with your linter (ruff check ., golangci-lint run, ...).
-      - name: Run lint
-        run: npm run lint
-
-  # ---------------------------------------------------------------------------
-  # Test — block if any test fails (unit + integration; add e2e if present).
-  # ---------------------------------------------------------------------------
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      # ADAPT: your test runner (pytest, go test ./..., cargo test, ...).
-      - name: Run tests
-        run: npm test
-
-  # ---------------------------------------------------------------------------
-  # Secret-scan — gitleaks. Blocks on ANY leaked credential/token/API key.
-  # ---------------------------------------------------------------------------
   secret-scan:
     name: Secret Scan (gitleaks)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # scan full history, not just HEAD
-
-      - name: Run gitleaks
-        uses: gitleaks/gitleaks-action@v2
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # only for org/enterprise
 
-  # ---------------------------------------------------------------------------
-  # Dependency audit — blocks on high/critical CVEs.
-  # ---------------------------------------------------------------------------
-  audit:
-    name: Dependency Audit
-    runs-on: ubuntu-latest
+  bootstrap:
+    name: bootstrap (${{ matrix.os }}, ${{ matrix.shell }}, node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: ['22', 'lts/*'] # 22 = minimum supported (tools.lock.json); lts/* = current LTS
+        shell: [bash, pwsh]
+        exclude:
+          - { os: ubuntu-latest, shell: pwsh }
+          - { os: macos-latest, shell: pwsh }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
     steps:
+      # Before checkout: the checkout must have CRLF text files, like a default Git for Windows install (BOOT-000).
+      - name: Windows git settings
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git config --global core.symlinks false
+          git config --global core.autocrlf true
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
+          node-version: ${{ matrix.node }}
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install pinned CLIs
+        run: |
+          node --version
+          npm i -g "@anthropic-ai/claude-code@${{ env.CLAUDE_VERSION }}" "@opencode/cli@${{ env.OPENCODE_VERSION }}"
+          claude --version
+          opencode --version
 
-      # ADAPT: fail on high/critical only (npm audit --audit-level=high).
-      # Python: pip-audit; Go: govulncheck ./...; Rust: cargo audit.
-      - name: Audit dependencies
-        run: npm audit --audit-level=high
+      - name: Unit tests
+        run: node --test bin/ claude/hooks/
 
-  # ---------------------------------------------------------------------------
-  # Build (optional) — compile/package artifact. Enable if your stack builds.
-  # Uncomment and adapt if you need a distributable before release.
-  # ---------------------------------------------------------------------------
-  # build:
-  #   name: Build
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: actions/setup-node@v4
-  #       with:
-  #         node-version: 20
-  #         cache: npm
-  #     - name: Install dependencies
-  #       run: npm ci
-  #     - name: Build
-  #       run: npm run build
+      - name: Claude plugin manifest
+        run: claude plugin validate .
+
+      # Real bootstrap on a fixture project (submodule .factory, fake HOME): sync, check x3 (C2), drift,
+      # hook no-op timing, pm-context size, OpenCode MCP + plugins (C3), --install-tools. See ci/bootstrap-e2e.mjs.
+      - name: Bootstrap e2e (bash, sh launcher)
+        if: matrix.shell == 'bash'
+        run: |
+          sh_exe="$BASH"
+          if command -v cygpath >/dev/null; then sh_exe="$(cygpath -w "$BASH")"; fi
+          node ci/bootstrap-e2e.mjs "${{ runner.os }}-bash-node${{ matrix.node == '22' && '22' || 'lts' }}" "$sh_exe" bash
+
+      - name: Bootstrap e2e (pwsh, .cmd launcher)
+        if: matrix.shell == 'pwsh'
+        run: node ci/bootstrap-e2e.mjs "${{ runner.os }}-pwsh-node${{ matrix.node == '22' && '22' || 'lts' }}" (Get-Process -Id $PID).Path pwsh

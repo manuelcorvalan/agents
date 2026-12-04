@@ -24,7 +24,7 @@ bin/sprint-report               # cron entry point: checks Jira env and prints t
 
 Env vars come from `.env` (template `.env.example`), loaded by direnv (`.envrc` = `dotenv`) or `set -a && source .env && set +a`.
 
-`.github/workflows/ci.yml` is a generic Node template with `# ADAPT:` markers (lint, test, gitleaks secret-scan, npm audit). It still triggers here on push/PR to `main`, and the npm jobs fail because there is no `package.json` (ADR-0004). Treat it as a downstream template.
+`.github/workflows/ci.yml` is the factory's own CI (BOOT-018): `node --test bin/ claude/hooks/`, `claude plugin validate .`, gitleaks, and `ci/bootstrap-e2e.mjs` (real `--sync`/`--check` on a fixture project with `.factory` as submodule, fake HOME) on ubuntu/macos/windows x Node 22/LTS x bash/pwsh. `templates/ci.yml` is the generic downstream Node template with `# ADAPT:` markers (lint, test, gitleaks, npm audit).
 
 ## Architecture: one agent, several files
 

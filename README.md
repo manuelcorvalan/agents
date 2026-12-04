@@ -500,7 +500,7 @@ La software factory integra un pipeline de calidad con **fases y gates** que el 
 | Pre-release | Security gate (secret-scan, dependency audit, authz/authn) | Security | Release bloqueado |
 | Release | Semver + changelog + release notes + rollback | Release Manager (+ Technical Writer para docs) | Sin gates verdes no hay release |
 
-Referencias: `STANDARDS.md` (DoD/DoR/gates), `templates/` (formatos canónicos), `docs/adr/` (decisiones), `docs/metrics.md` (KPIs), `.github/workflows/ci.yml` (pipeline CI), `bin/factory-init` (inicialización).
+Referencias: `STANDARDS.md` (DoD/DoR/gates), `templates/` (formatos canónicos), `docs/adr/` (decisiones), `docs/metrics.md` (KPIs), `.github/workflows/ci.yml` (CI de la factory), `templates/ci.yml` (plantilla CI para proyectos), `bin/factory-init` (inicialización).
 
 ### Verificar skills (`bin/skills-verify`)
 
@@ -553,7 +553,7 @@ opencode-agents/
 │   └── settings.json       # MCP (Jira + context7/repomix/mermaid/excalidraw) para Claude Code
 ├── .github/
 │   └── workflows/
-│       └── ci.yml          # Pipeline CI (lint + build + tests + secret-scan + audit)
+│       └── ci.yml          # CI de la factory: tests + bootstrap ubuntu/macos/windows + gitleaks
 ├── .opencode/              # Plugin y skill Graphify versionados (OpenCode)
 │   ├── plugins/
 │   │   └── graphify.js
@@ -593,7 +593,7 @@ opencode-agents/
 │   ├── adr/                # Architecture Decision Records (0001-0004: record-architecture-decisions, serena-vs-codegraph, mcp-additions-playwright-and-db, no-build-step)
 │   ├── kb/                 # Knowledge base
 │   └── metrics.md          # KPIs y métricas
-├── templates/              # Formatos canónicos de artefactos
+├── templates/              # Formatos canónicos de artefactos (incluye ci.yml, plantilla CI para proyectos)
 │   ├── business-case.md
 │   ├── prd.md
 │   ├── user-story.md
