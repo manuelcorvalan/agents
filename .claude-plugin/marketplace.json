@@ -3,6 +3,8 @@
   "description": "Software factory marketplace",
   "owner": {"name": "opencode-agents"},
   "plugins": [
-    {"name": "opencode-agents", "source": "./", "description": "Software factory: PM-orchestrated subagent team"}
+    {"name": "opencode-agents", "source": "./", "description": "Software factory: PM-orchestrated subagent team"},
+    {"name": "caveman", "source": {"source": "github", "repo": "JuliusBrussee/caveman", "sha": "41d4d9afb04a62a4ced3285326998b44895493b1"}, "description": "Re-export: caveman 5.1.0 (Apache-2.0)"},
+    {"name": "ponytail", "source": {"source": "github", "repo": "DietrichGebert/ponytail", "sha": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10"}, "description": "Re-export: ponytail 5.3.3 (MIT)"}
   ]
 }
