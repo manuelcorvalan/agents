@@ -257,7 +257,7 @@ test('parity with python bin/skills-verify', { skip: !py && 'python3 not found' 
   try {
     const p = spawnSync(py, [path.join(f.fac, 'bin', 'skills-verify')], { encoding: 'utf8', env: f.env });
     const n = run(f, ['--check', f.prj]);
-    const pyLines = statusLines(p.stdout.split('\n'));
+    const pyLines = statusLines(p.stdout.split(/\r?\n/));
     const nLines = statusLines(section(n.stdout, 'skills'));
     // Intended divergence (BOOT-019): legacy Python checks the stale user copy first (DRIFT); node verifies the
     // factory copy (OK) and warns about the user copy. Summary counts differ by that one skill.
@@ -281,7 +281,7 @@ test('parity on the real factory lock and this machine', { skip: !py && 'python3
   // Skills shipped in the factory are verified factory-first by node only (BOOT-019); compare the rest.
   const shipped = new Set(fs.readdirSync(path.join(BIN, '..', '.opencode', 'skills')));
   const rest = (ls) => ls.filter((l) => !l.startsWith('summary:') && !shipped.has(l.split(' ')[1]));
-  assert.deepEqual(rest(statusLines(section(n.stdout, 'skills'))), rest(statusLines(p.stdout.split('\n'))));
+  assert.deepEqual(rest(statusLines(section(n.stdout, 'skills'))), rest(statusLines(p.stdout.split(/\r?\n/))));
 });
 
 test('q: POSIX single quotes, win32 double quotes', () => {
@@ -953,7 +953,9 @@ test('--sync: claude missing -> hint, exit 0; settings still written; codegraph 
   const f = cgFixture();
   try {
     const only = stubBin(path.join(f.root, 'npx-only'), ['npx']);
-    const r = spawnSync(process.execPath, [path.join(f.fac, 'bin', 'factory-init.mjs'), '--sync', f.p2], { encoding: 'utf8', env: { ...f.env, [PATH_KEY]: only.bin } });
+    // win32: the .cmd stub needs findstr from System32 (no claude there).
+    const PATH = process.platform === 'win32' ? `${only.bin};${path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')}` : only.bin;
+    const r = spawnSync(process.execPath, [path.join(f.fac, 'bin', 'factory-init.mjs'), '--sync', f.p2], { encoding: 'utf8', env: { ...f.env, [PATH_KEY]: PATH } });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /WARN CLAUDE_MISSING .*\n {2}fix: install Claude Code/);
     assert.ok(fs.existsSync(path.join(f.p2, '.claude', 'settings.json')));

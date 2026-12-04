@@ -118,8 +118,9 @@ export function readManifest(project, rel = MANIFEST) {
 export function factorySha(factory) {
   const r = spawnSync('git', ['-C', factory, 'rev-parse', '--show-toplevel', 'HEAD'], { encoding: 'utf8' });
   if (r.status !== 0) return 'nogit';
-  const [top, sha] = r.stdout.trim().split('\n');
-  try { return fs.realpathSync(top) === fs.realpathSync(factory) ? sha : 'nogit'; } catch { return 'nogit'; }
+  const [top, sha] = r.stdout.trim().split(/\r?\n/);
+  // .native: JS realpath keeps Windows 8.3 short names (RUNNER~1) while git prints the long form.
+  try { return fs.realpathSync.native(top) === fs.realpathSync.native(factory) ? sha : 'nogit'; } catch { return 'nogit'; }
 }
 
 // Files --sync owns (ADR-0005 "What --sync does", step 1): project-relative path -> source path.
@@ -625,8 +626,9 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
     console.log(`target: ${t}`);
     fs.mkdirSync(project, { recursive: true });
   }
-  const realProj = fs.realpathSync(project);
-  const realFac = fs.realpathSync(factory);
+  // .native everywhere here: JS realpath keeps Windows 8.3 short names, so mixed forms would not compare.
+  const realProj = fs.realpathSync.native(project);
+  const realFac = fs.realpathSync.native(factory);
   const under = (r, root) => r === root || r.startsWith(root + path.sep);
   if (global ? under(realProj, realFac) : realProj === realFac) { console.error(`factory-init: refusing to --sync the factory into itself (${realProj})`); return 2; }
   const where = global ? 'the OpenCode global dir' : 'the project';
@@ -643,7 +645,7 @@ export function sync({ project, factory = FACTORY_ROOT, platform = process.platf
   // wiring) must not make us write into ~/.config/opencode or the factory.
   const inside = (p) => {
     while (!fs.existsSync(p)) p = path.dirname(p);
-    const r = fs.realpathSync(p);
+    const r = fs.realpathSync.native(p);
     return under(r, realProj) && (!under(r, realFac) || under(realProj, realFac));
   };
   let written = 0, removed = 0;

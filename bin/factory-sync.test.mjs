@@ -15,7 +15,8 @@ const dirs = [];
 after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 
 function load(factoryInit, env = {}) {
-  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-sync-'));
+  // Node realpaths import.meta.url (macOS /var -> /private/var), so the plugin sees the real path.
+  const proj = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'factory-sync-')));
   dirs.push(proj);
   const dst = path.join(proj, '.opencode', 'plugins', 'factory-sync.js');
   fs.mkdirSync(path.dirname(dst), { recursive: true });
