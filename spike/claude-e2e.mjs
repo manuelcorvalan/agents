@@ -110,6 +110,9 @@ if (win) {
   mcp.mcpServers['codegraph-cmd'] = { command: 'cmd', args: ['/c', 'npx', '-y', '@colbymchenry/codegraph@1.6.7', 'serve', '--mcp'] };
   fs.writeFileSync(mcpPath, JSON.stringify(mcp));
 }
+// Same env + cwd as Claude's MCP spawn, but with stderr visible.
+const diag = sh(process.execPath, [path.join(here, 'mcpprobe.mjs'), 'npx', '-y', '@colbymchenry/codegraph@1.6.7', 'serve', '--mcp'], { env: { ...baseEnv, MCP_SHELL: '1' }, noShell: true, timeout: 150000 });
+result('mcp_diag', diag.out.replace(/\s+/g, ' ').slice(0, 400));
 const ml = sh('claude', ['mcp', 'list'], { timeout: 240000 });
 result('mcp_list_ms_cold', ml.ms);
 for (const line of ml.out.split(/\r?\n/).filter((l) => /codegraph/.test(l))) result('mcp_line', line.replace(/\s+/g, ' ').slice(0, 200));
