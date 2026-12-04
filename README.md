@@ -126,7 +126,7 @@ OpenCode soporta ambos motores en paralelo. Elegís el que prefieras para cada a
 
 | | DeepSeek | Claude Code (plugin) |
 |---|---|---|
-| Config | provider `deepseek` en `~/.config/opencode/config.json` | `"plugin": ["@khalilgharbaoui/opencode-claude-code-plugin"]` |
+| Config | provider `deepseek` en `~/.config/opencode/config.json` | `"plugins": ["@khalilgharbaoui/opencode-claude-code-plugin"]` |
 | Credencial | `DEEPSEEK_API_KEY` en `.env` | ninguna — usa tu `claude login` (Pro/Max, Bedrock, Vertex o API key) |
 | Costo | por token (API) | flat-rate de tu suscripción |
 | Modelos | `deepseek/deepseek-v4-flash`, `deepseek/deepseek-v4-pro` | `claude-code/haiku`, `claude-code/sonnet`, `claude-code/opus` (+ variantes reasoning) |
@@ -175,17 +175,19 @@ Config mínima — agregar a `opencode.json` (proyecto) o `~/.config/opencode/op
 
 ```json
 {
-  "plugin": ["@khalilgharbaoui/opencode-claude-code-plugin"]
+  "plugins": ["@khalilgharbaoui/opencode-claude-code-plugin"]
 }
 ```
 
 Luego reiniciar OpenCode y seleccionar un modelo `claude-code/*` con `/models`.
 
+> **Nota:** los ejemplos de `opencode.json` de esta sección usan el formato de config v2 de OpenCode (`plugins`, `mcp.servers`, `disabled`), verificado con OpenCode 2.4.4; versiones anteriores pueden requerir las claves legacy `mcp.<name>` + `enabled` y `plugin`.
+
 Overrides opcionales (en `provider.claude-code`):
 
 ```json
 {
-  "plugin": ["@khalilgharbaoui/opencode-claude-code-plugin"],
+  "plugins": ["@khalilgharbaoui/opencode-claude-code-plugin"],
   "provider": {
     "claude-code": {
       "options": {
@@ -214,36 +216,38 @@ Contiene la configuración específica del proyecto: MCP y permisos por agente.
   "$schema": "https://opencode.ai/config.json",
   "autoupdate": false,
   "mcp": {
-    "jira": {
-      "type": "local",
-      "command": ["npx", "-y", "@nexus2520/jira-mcp-server"],
-      "enabled": true,
-      "environment": {
-        "JIRA_EMAIL": "{env:JIRA_EMAIL}",
-        "JIRA_API_TOKEN": "{env:JIRA_API_TOKEN}",
-        "JIRA_BASE_URL": "{env:JIRA_BASE_URL}"
+    "servers": {
+      "jira": {
+        "type": "local",
+        "command": ["npx", "-y", "@nexus2520/jira-mcp-server"],
+        "disabled": false,
+        "environment": {
+          "JIRA_EMAIL": "{env:JIRA_EMAIL}",
+          "JIRA_API_TOKEN": "{env:JIRA_API_TOKEN}",
+          "JIRA_BASE_URL": "{env:JIRA_BASE_URL}"
+        }
+      },
+      "context7": {
+        "type": "local",
+        "command": ["npx", "-y", "@upstash/context7-mcp"],
+        "disabled": false,
+        "environment": { "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}" }
+      },
+      "repomix": {
+        "type": "local",
+        "command": ["npx", "-y", "repomix", "--mcp"],
+        "disabled": false
+      },
+      "mermaid": {
+        "type": "local",
+        "command": ["npx", "-y", "mcp-mermaid"],
+        "disabled": false
+      },
+      "excalidraw": {
+        "type": "local",
+        "command": ["npx", "-y", "mcp-excalidraw-server"],
+        "disabled": false
       }
-    },
-    "context7": {
-      "type": "local",
-      "command": ["npx", "-y", "@upstash/context7-mcp"],
-      "enabled": true,
-      "environment": { "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}" }
-    },
-    "repomix": {
-      "type": "local",
-      "command": ["npx", "-y", "repomix", "--mcp"],
-      "enabled": true
-    },
-    "mermaid": {
-      "type": "local",
-      "command": ["npx", "-y", "mcp-mermaid"],
-      "enabled": true
-    },
-    "excalidraw": {
-      "type": "local",
-      "command": ["npx", "-y", "mcp-excalidraw-server"],
-      "enabled": true
     }
   },
   "agent": {
@@ -340,7 +344,7 @@ Habilitado para los agentes técnicos (backend, frontend, database, devops, arch
 "context7": {
   "type": "local",
   "command": ["npx", "-y", "@upstash/context7-mcp"],
-  "enabled": true,
+  "disabled": false,
   "environment": { "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}" }
 }
 ```
@@ -355,7 +359,7 @@ Habilitado para **Architect**, **Technical Writer** y **PM**.
 "repomix": {
   "type": "local",
   "command": ["npx", "-y", "repomix", "--mcp"],
-  "enabled": true
+  "disabled": false
 }
 ```
 
@@ -369,8 +373,8 @@ Dos servidores para producir diagramas como artefactos reales (no descripciones 
 Habilitados para **Architect**, **Web Design**, **PO**, **PM** y (mermaid) **Technical Writer**.
 
 ```json
-"mermaid":    { "type": "local", "command": ["npx", "-y", "mcp-mermaid"], "enabled": true },
-"excalidraw": { "type": "local", "command": ["npx", "-y", "mcp-excalidraw-server"], "enabled": true }
+"mermaid":    { "type": "local", "command": ["npx", "-y", "mcp-mermaid"], "disabled": false },
+"excalidraw": { "type": "local", "command": ["npx", "-y", "mcp-excalidraw-server"], "disabled": false }
 ```
 
 > Los 4 MCPs nuevos suman tool schemas al contexto. Los permisos selectivos por agente (`permission.<server>_*`) aseguran que solo quien los usa cargue esos tools.

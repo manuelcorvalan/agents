@@ -2,59 +2,61 @@
   "$schema": "https://opencode.ai/config.json",
   "autoupdate": false,
   "mcp": {
-    "jira": {
-      "type": "local",
-      "command": [
-        "npx",
-        "-y",
-        "@nexus2520/jira-mcp-server"
-      ],
-      "enabled": true,
-      "environment": {
-        "JIRA_EMAIL": "{env:JIRA_EMAIL}",
-        "JIRA_API_TOKEN": "{env:JIRA_API_TOKEN}",
-        "JIRA_BASE_URL": "{env:JIRA_BASE_URL}"
+    "servers": {
+      "jira": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@nexus2520/jira-mcp-server"
+        ],
+        "environment": {
+          "JIRA_EMAIL": "{env:JIRA_EMAIL}",
+          "JIRA_API_TOKEN": "{env:JIRA_API_TOKEN}",
+          "JIRA_BASE_URL": "{env:JIRA_BASE_URL}"
+        },
+        "disabled": false
+      },
+      "context7": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@upstash/context7-mcp"
+        ],
+        "environment": {
+          "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}"
+        },
+        "disabled": false
+      },
+      "repomix": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "repomix",
+          "--mcp"
+        ],
+        "disabled": false
+      },
+      "mermaid": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "mcp-mermaid"
+        ],
+        "disabled": false
+      },
+      "excalidraw": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "mcp-excalidraw-server"
+        ],
+        "disabled": false
       }
-    },
-    "context7": {
-      "type": "local",
-      "command": [
-        "npx",
-        "-y",
-        "@upstash/context7-mcp"
-      ],
-      "enabled": true,
-      "environment": {
-        "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}"
-      }
-    },
-    "repomix": {
-      "type": "local",
-      "command": [
-        "npx",
-        "-y",
-        "repomix",
-        "--mcp"
-      ],
-      "enabled": true
-    },
-    "mermaid": {
-      "type": "local",
-      "command": [
-        "npx",
-        "-y",
-        "mcp-mermaid"
-      ],
-      "enabled": true
-    },
-    "excalidraw": {
-      "type": "local",
-      "command": [
-        "npx",
-        "-y",
-        "mcp-excalidraw-server"
-      ],
-      "enabled": true
     }
   },
   "agent": {
