@@ -99,6 +99,8 @@ if (win) {
   delete env.CLAUDE_CODE_GIT_BASH_PATH;
   result('nogit_bash_on_path', spawnSync('where', ['bash'], { env, encoding: 'utf8', shell: true }).stdout.trim() || 'none');
   await session('nogitbash', env);
+  // Claude finds Git Bash at its standard install path even off PATH; point it at a bogus bash instead.
+  await session('badbashpath', { ...baseEnv, CLAUDE_CODE_GIT_BASH_PATH: 'C:\\nope\\bash.exe' });
 }
 
 // 5. Plugin MCP over npx on a cold npm cache (+ cmd /c variant on Windows).

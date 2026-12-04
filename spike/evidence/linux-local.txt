@@ -1,0 +1,92 @@
+# BOOT-000 Linux local evidence (Arch, 2026-12-04). claude 2.1.336, opencode 2.4.4, node v26.14.0, rtk 1.2.0 global (untouched).
+# Fake HOME/XDG under /tmp/claude-1000/.../scratchpad; real ~/.claude and ~/.config/opencode never written.
+
+## node spike/claude-e2e.mjs linux-local
+RESULT linux-local claude_version = 2.1.336 (Claude Code)
+RESULT linux-local validate_rc = 0
+RESULT linux-local mkt_add_local_ok = true
+RESULT linux-local committed_settings_still_relative = true
+RESULT linux-local install_ok = true
+RESULT linux-local install_deps = + 1 dependency: ponytail
+RESULT linux-local list_has_caveman_project = true
+RESULT linux-local list_has_ponytail_project = true
+RESULT linux-local list_read_in_place = true
+RESULT linux-local default_agents_dir_ignored = true
+RESULT linux-local pinned_shas = {"caveman@opencode-agents":"41d4d9afb04a","opencode-agents@opencode-agents":"a1bd852781a7","ponytail@opencode-agents":"ebd8654c2c62"}
+RESULT linux-local default_hook_markers = ["ss-exec","ss-shell"]
+RESULT linux-local default_ss-exec_env = {"root":"<SCRATCH>/cc-linux-local-qnHCp3/proj/.factory","SHELL":"/usr/bin/bash","PATH_HEAD":["/home/manuel/.local/share/mise/installs/claude/2.1.336","/home/manuel/.local/share/mise/command-wrappers/bin","/home/manuel/.local/share/mise/installs/claude/latest"]}
+RESULT linux-local default_ss-shell_env = {"root":"<SCRATCH>/cc-linux-local-qnHCp3/proj/.factory","SHELL":"/usr/bin/bash","PATH_HEAD":["/home/manuel/.local/share/mise/installs/claude/2.1.336","/home/manuel/.local/share/mise/command-wrappers/bin","/home/manuel/.local/share/mise/installs/claude/latest"]}
+RESULT linux-local default_api_requests = 6
+RESULT linux-local default_ctx_exec_in_request = true
+RESULT linux-local default_ctx_shell_in_request = true
+RESULT linux-local default_agent_body_path = <SCRATCH>/cc-linux-local-qnHCp3/proj/.factory/agents/canon.md
+RESULT linux-local default_agent_listed_namespaced = true
+RESULT linux-local default_caveman_state = [".caveman-history.jsonl",".caveman-sessions"]
+RESULT linux-local default_ponytail_state = [".ponytail-active",".ponytail-statusline-nudged","ponytail-modes","ponytail-statusline.sh"]
+RESULT linux-local mcp_list_ms_cold = 30253
+RESULT linux-local mcp_line = plugin:opencode-agents:codegraph: npx -y @colbymchenry/codegraph@1.6.7 serve --mcp - ✘ Failed to connect — MCP [redacted]r "plugin:opencode-agents:codegraph" connection timed out after 30000ms
+RESULT linux-local mcp_list_ms_warm = 6196
+RESULT linux-local rtk_guard_missing = {"rc":0,"stdout":"{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecisionReason\":\"RTK auto-rewrite\",\"updatedInput\":{\"command\":\"rtk git status\"}}}","err":""}
+
+## node spike/opencode-e2e.mjs linux-local2
+RESULT linux-local2 opencode_version = opencode v2.4.4
+RESULT linux-local2 legacy_mcp_normalized = true
+RESULT linux-local2 legacy_plugin_key_normalized = true
+RESULT linux-local2 config_order = ["<T>/home/.config/opencode","<T>/proj/opencode.json","<T>/proj/.opencode/opencode.json","<T>/proj/.opencode"]
+RESULT linux-local2 agents_rc = 0
+RESULT linux-local2 prec_winner = prec-from-dot
+RESULT linux-local2 synced_agent_count = 4
+RESULT linux-local2 factory_sync_plugin = {"rc":0,"err":null,"ms":31,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"d80ec9d1be9867350a20b9c4a7671a237f761506\",\"written\":29,\"unchanged\":0,\"modified\":[],\"manifestWritten\":true,\"internalMs\":4.94}\n","run
+RESULT linux-local2 mcp_marker-legacy.log = spawned linux 2026-12-04T15:22:21.417Z
+RESULT linux-local2 mcp_marker-v2.log = spawned linux 2026-12-04T15:22:21.417Z
+RESULT linux-local2 log = level=INFO run=8e813c4c msg="loading plugin" id=<SCRATCH>/oc-linux-local2-MMI20x/proj/.opencode/plugins/factory-sync.js entrypoint=file://<SCRATCH>/oc-linux-local2-MMI20x/proj/.opencode/plugins/
+RESULT linux-local2 log = level=INFO run=8e813c4c message="mcp connected" server=marker tools=0 http.span=809 role=server server=marker directory=<SCRATCH>/oc-linux-local2-MMI20x/proj connectionID=fe153b9f-9e24-4e3f-83cc-7ca6ecf6eb6b
+RESULT linux-local2 log = level=INFO run=8e813c4c message="mcp connected" server=legacy tools=0 http.span=813 role=server server=legacy directory=<SCRATCH>/oc-linux-local2-MMI20x/proj connectionID=9fe65e3c-3ba2-462b-896b-6c4e5cf795df
+RESULT linux-local2 log = level=INFO run=8e813c4c message="mcp connected" server=cgnpx tools=1 http.span=844 role=server server=cgnpx directory=<SCRATCH>/oc-linux-local2-MMI20x/proj connectionID=cea6ae87-a739-4a0b-85db-cb9e5c364cf9
+RESULT linux-local2 factory_sync_second_start = {"rc":0,"err":null,"ms":35,"out":"{\"mode\":\"sync-hook\",\"factorySha\":\"d80ec9d1be9867350a20b9c4a7671a237f761506\",\"written\":0,\"unchanged\":29,\"modified\":[],\"manifestWritten\":false,\"internalMs\":4.53}\
+
+## Manual probes (commands abbreviated; CL = claude 2.1.336 binary, OC = opencode 2.4.4, HOME=<SCRATCH>/cc/home*)
+$ CL plugin validate .   # with "agents": "./claude/agents/"
+  ❯ agents: Invalid string: must end with ".md"            -> plugin.json "agents" must be an array of .md files
+$ CL plugin list         # with "agents": ["./claude/agents/probe.md"]
+  Note: Default agents/ folder is ignored because the manifest sets "agents"
+$ CL plugin marketplace add ./.factory --scope project
+  .claude/settings.json -> "path": "<SCRATCH>/cc/proj/.factory"   (ABSOLUTE path written into committed settings)
+$ (fresh HOME2, committed settings with "path": "./.factory") CL plugin install opencode-agents@opencode-agents --scope project
+  ✘ Plugin "opencode-agents" not found in marketplace "opencode-agents"   (project-declared marketplace not registered by CLI before trust)
+$ CL plugin marketplace add ./.factory --scope local     # writes .claude/settings.local.json (absolute, git-ignored)
+  ✔ Successfully added marketplace: opencode-agents (declared in local settings) (+ 1 dependency: caveman)
+  committed .claude/settings.json unchanged (still "./.factory")
+$ CL plugin install opencode-agents@opencode-agents --scope project
+  ✔ ... (+ 2 dependencies: caveman, ponytail). Dependency "caveman": The packages it lists were not installed, because it uses a yarn or pnpm lockfile
+  installed_plugins.json gitCommitSha: caveman 41d4d9afb04a..., ponytail ebd8654c2c62...  (pinned by marketplace sha; caveman resolves to 5.1.0, not 4.1.0)
+$ CL -p "say hi"   (no login)
+  "Not logged in · Please run /login"  BUT .spike-out/ss-exec-*.json and ss-shell-*.json written; caveman/ponytail state files written in HOME2/.claude
+  transcript contains "SPIKE-SS-CONTEXT ss-exec" and "SPIKE-SS-CONTEXT ss-shell"
+$ ANTHROPIC_BASE_URL=http://127.0.0.1:18765 CL -p --agent opencode-agents:probe hi   (spike/fakeapi.mjs logs requests)
+  request body: "Read `<SCRATCH>/cc/proj/.factory/agents/canon.md` first"   -> ${CLAUDE_PLUGIN_ROOT} expanded in agent body
+  request body: "MCP server plugin:opencode-agents:codegraph available but will appear shortly" (MCP connect is async, never blocks session)
+$ npm_config_cache=<empty> node spike/mcpprobe.mjs npx -y @colbymchenry/codegraph@1.6.7 serve --mcp
+  MCP_INIT_OK_MS 22922 (cold)   MCP_INIT_OK_MS 374 (warm)
+$ npm_config_cache=<empty> CL mcp list   run 1: ✔ Connected (28.4 s)   run 2 (claude-e2e): ✘ connection timed out after 30000ms (30.2 s)
+
+## rtk-oss vs rtk (v1.3.0 musl builds, HOME=<SCRATCH>/rtk/fh)
+checksums.txt: dafffdafcaf7213a5ce125e5d1ffe17207ce93bbb7b69214199b0bef11dc1341  rtk-oss-x86_64-pc-windows-msvc.zip  == sha256sum of download
+zip contents: LICENSE, rtk.exe ; rtk-oss assets: linux musl x86_64/aarch64 (+gnu aarch64), darwin x86_64/aarch64, windows x86_64 zip, deb, rpm. No windows aarch64 rtk-oss.
+PreToolUse Bash rewrite, md5 of `rtk hook claude` output, oss == full for: git status, ls -la, cat README.md, grep -rn foo ., cargo test, npm test, gh pr list, find . -name x, echo hi
+PreToolUse Read: both emit nothing (no pipeline configured).
+--help diff (oss lacks): pipeline, methods, plugins, tasks  -> no pipelines, no Read/Grep/Glob compression, no bulk-read/code-write delegation, no proxy integration
+winget: manifests/r/rtk-ai/rtk only (versions 0.36.0..1.3.0, InstallerUrl = rtk-x86_64-pc-windows-msvc.zip = FULL build, BUSL engine). No rtk-oss package.
+Global hook today: PreToolUse matcher "Bash|Read" -> rtk hook claude (Read part only useful with full rtk pipelines).
+
+## OpenCode 2.4.4 (fake HOME + XDG_*)
+debug config: legacy mcp.<n>{enabled:false} -> normalized to mcp.servers.<n>{disabled:true}; legacy "plugin" -> "plugins"
+order: <global dir>, proj/opencode.json, proj/.opencode/opencode.json, proj/.opencode  -> .opencode/opencode.json wins (agent prec = prec-from-dot)
+plugin in .opencode/plugins/*.js: module evaluated at load (side effects run) even when export shape is wrong;
+  2.x requires: "Plugin must export a default definition with an id and an effect or setup function"
+  plugin-written .opencode/agents/synced.md is listed in the SAME start (plugins load before agent discovery)
+npm plugin "@dietrichgebert/ponytail@5.3.3": installed lazily on first session (opencode run), cache dir .cache/opencode/npm/@dietrichgebert/ponytail@5.3.3, package.json version 5.3.3
+OPENCODE_CONFIG_DIR=<dir>: debug config lists <dir>/opencode.json and <dir> INSTEAD of ~/.config/opencode; agent in <dir>/agents listed.
+caveman OpenCode plugin (src/plugins/opencode @41d4d9a): needs plugin.js, server.js, package.json + caveman-config.cjs + caveman-parse.cjs (from src/hooks); loads from .opencode/plugins/caveman/ (server.js) without error;
+  listing it ALSO in "plugins" loads it twice; writes mode flag to $OPENCODE_CONFIG_DIR|$XDG_CONFIG_HOME/opencode|~/.config/opencode/.caveman-active (user-level); rules from ~/.config/opencode/AGENTS.md by installer.
+rtk.ts (OpenCode shim, default export id "rtk") loads from project .opencode/plugins/ with and without rtk on PATH (no load error).

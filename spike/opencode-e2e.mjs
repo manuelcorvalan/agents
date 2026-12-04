@@ -72,7 +72,7 @@ result('factory_sync_plugin', fsl);
 for (const f of ['marker-legacy.log', 'marker-v2.log']) result(`mcp_${f}`, fs.existsSync(path.join(T, f)) ? fs.readFileSync(path.join(T, f), 'utf8').trim() : 'not spawned');
 const logDir = (paths.out.match(/^log\s+(.+)$/m) || [])[1]?.trim();
 let log = ''; try { log = fs.readdirSync(logDir).map((f) => fs.readFileSync(path.join(logDir, f), 'utf8')).join('\n'); } catch (e) { result('log_read', 'ERR ' + e.message); }
-for (const l of log.split(/\r?\n/).filter((l) => /mcp|plugin/i.test(l) && !/watcher/.test(l))) result('log', l.replace(/^timestamp=\S+ /, '').slice(0, 260));
+for (const l of log.split(/\r?\n/).filter((l) => /mcp|plugin|cgnpx|codegraph/i.test(l) && !/watcher/.test(l))) result('log', l.replace(/^timestamp=\S+ /, '').slice(0, 260));
 // Second start: hook-mode no-op path must not rewrite anything.
 sh('opencode', ['debug', 'agents', '--standalone']);
 try { result('factory_sync_second_start', JSON.parse(fs.readFileSync(path.join(T, 'factory-sync.log'), 'utf8'))); } catch {}

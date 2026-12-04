@@ -86,6 +86,21 @@ jobs:
         shell: pwsh
         run: node spike/claude-e2e.mjs "$env:RUNNER_OS-pwsh"
 
+      - name: codegraph MCP stderr probe (bash)
+        continue-on-error: true
+        run: |
+          cd "$RUNNER_TEMP" && mkdir -p cgp && cd cgp && git init -q
+          node "$GITHUB_WORKSPACE/spike/mcpprobe.mjs" npx -y @colbymchenry/codegraph@1.6.7 serve --mcp 2>&1 | tail -20
+
+      - name: codegraph MCP stderr probe (pwsh)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-Location $env:RUNNER_TEMP; New-Item -ItemType Directory -Force cgp2 | Out-Null; Set-Location cgp2; git init -q
+          "--- bare npx (no shell):"; node "$env:GITHUB_WORKSPACE\spike\mcpprobe.mjs" npx -y @colbymchenry/codegraph@1.6.7 serve --mcp 2>&1 | Select-Object -Last 10
+          "--- with shell:"; $env:MCP_SHELL = '1'; node "$env:GITHUB_WORKSPACE\spike\mcpprobe.mjs" npx -y @colbymchenry/codegraph@1.6.7 serve --mcp 2>&1 | Select-Object -Last 10
+
       # ---------- OpenCode ----------
       - name: opencode-e2e (bash)
         continue-on-error: true
@@ -147,6 +162,7 @@ jobs:
           $D = Join-Path $env:RUNNER_TEMP 'direnv'; New-Item -ItemType Directory -Force $D | Out-Null
           Invoke-WebRequest "https://github.com/direnv/direnv/releases/download/$env:DIRENV_VERSION/direnv.windows-amd64.exe" -OutFile "$D\direnv.exe"
           $env:Path = "$D;$env:Path"
+          $env:XDG_CONFIG_HOME = Join-Path $env:RUNNER_TEMP 'direnv-cfg'; $env:XDG_DATA_HOME = Join-Path $env:RUNNER_TEMP 'direnv-data'
           direnv version
           $P = Join-Path $env:RUNNER_TEMP 'direnv-proj'; New-Item -ItemType Directory -Force $P | Out-Null
           Set-Content -Path "$P\.envrc" -Value 'export SPIKE_DIRENV=loaded' -NoNewline
