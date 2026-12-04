@@ -1,0 +1,10 @@
+{
+  "name": "opencode-agents",
+  "version": "0.0.1",
+  "description": "BOOT-000 spike fixture: minimal factory plugin with dependencies, hooks, agent and MCP.",
+  "license": "MIT",
+  "dependencies": ["caveman", "ponytail"],
+  "agents": ["./claude/agents/probe.md"],
+  "hooks": "./claude/hooks.json",
+  "mcpServers": "./.mcp.json"
+}

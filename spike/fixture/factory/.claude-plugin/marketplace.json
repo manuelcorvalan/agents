@@ -1,0 +1,10 @@
+{
+  "name": "opencode-agents",
+  "description": "BOOT-000 spike fixture marketplace",
+  "owner": {"name": "spike"},
+  "plugins": [
+    {"name": "opencode-agents", "source": "./", "description": "fixture"},
+    {"name": "caveman", "source": {"source": "github", "repo": "JuliusBrussee/caveman", "sha": "41d4d9afb04a62a4ced3285326998b44895493b1"}},
+    {"name": "ponytail", "source": {"source": "github", "repo": "DietrichGebert/ponytail", "sha": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10"}}
+  ]
+}
