@@ -1,0 +1,6 @@
+# Lock hashes are computed over LF bytes (ADR-0005 step 5a; CRLF checkout changed hashes in BOOT-000).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+# Spike EOL control fixture: leave EOL to core.autocrlf (no attrs), as in the BOOT-000 experiment.
+spike/fixtures/eol/** !text !eol
