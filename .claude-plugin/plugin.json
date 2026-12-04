@@ -6,5 +6,6 @@
   "agents": ["./claude/agents/architect.md","./claude/agents/backend.md","./claude/agents/business.md","./claude/agents/cavecrew-builder.md","./claude/agents/cavecrew-investigator.md","./claude/agents/cavecrew-reviewer.md","./claude/agents/data-analyst.md","./claude/agents/database.md","./claude/agents/devops.md","./claude/agents/frontend.md","./claude/agents/po.md","./claude/agents/qa.md","./claude/agents/release-manager.md","./claude/agents/reporting.md","./claude/agents/security.md","./claude/agents/tech-writer.md","./claude/agents/web-design.md"],
   "commands": "./claude/commands/",
   "skills": "./.opencode/skills/",
+  "hooks": "./claude/hooks.json",
   "mcpServers": "./.mcp.json"
 }
