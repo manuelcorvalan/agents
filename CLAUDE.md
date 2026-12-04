@@ -13,9 +13,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 bin/skills-verify               # check installed skills against agents/skills-lock.json (SHA-256 of each SKILL.md); exit 1 on MISSING/DRIFT
 bin/skills-verify --self-test   # built-in self-check (hashing + lock parse)
-bin/factory-init <project> --dry-run   # preview scaffolding of a downstream project (symlinks agents/ + commands/ into ~/.config/opencode, copies .env.example and templates/, runs codegraph init)
+bin/factory-init --check <project>   # read-only: tools vs tools.lock.json, .opencode/.factory-manifest.json drift, skills lock; exit 0 ok / 1 drift / 2 usage
+bin/factory-init --sync <project>    # copy agents/commands/skills/plugins into <project>/.opencode/ + manifest; never overwrites .env or user-edited files
+node --test bin/                     # factory-init test suite (no package.json, Node >= 22)
+bin/factory-init.legacy.sh <project> --dry-run   # old bash bootstrap (global ~/.config/opencode symlinks); kept until BOOT-020/021
 bin/sprint-report               # cron entry point: checks Jira env and prints the prompt for the Reporting agent
 ```
+
+`bin/factory-init` (sh) and `bin/factory-init.cmd` are one-line launchers for `bin/factory-init.mjs`. The auto-bootstrap design (git submodule `.factory`, Claude Code plugin in `.claude-plugin/` + `claude/`, `--sync`/`--check`/`--hook`) is ADR-0005; implementation stories are BOOT-000..023 on branch `feature/auto-bootstrap`.
 
 Env vars come from `.env` (template `.env.example`), loaded by direnv (`.envrc` = `dotenv`) or `set -a && source .env && set +a`.
 
