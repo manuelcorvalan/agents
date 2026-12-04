@@ -1,0 +1,8 @@
+{
+  "name": "opencode-agents",
+  "description": "Software factory marketplace",
+  "owner": {"name": "opencode-agents"},
+  "plugins": [
+    {"name": "opencode-agents", "source": "./", "description": "Software factory: PM-orchestrated subagent team"}
+  ]
+}
