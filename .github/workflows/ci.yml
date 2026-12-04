@@ -27,7 +27,7 @@ jobs:
     name: Secret Scan (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v2
@@ -59,9 +59,9 @@ jobs:
           git config --global core.symlinks false
           git config --global core.autocrlf true
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
 
@@ -72,21 +72,24 @@ jobs:
           claude --version
           opencode --version
 
+      # Globs, not dirs: Node 22 `--test <dir>` fails with "Cannot find module" (BOOT-018 run 47389348711).
       - name: Unit tests
-        run: node --test bin/ claude/hooks/
+        run: node --test "bin/*.test.mjs" "claude/hooks/*.test.mjs"
 
+      # Later steps run even if unit tests fail, so one run collects all evidence; the job stays red.
       - name: Claude plugin manifest
+        if: success() || failure()
         run: claude plugin validate .
 
       # Real bootstrap on a fixture project (submodule .factory, fake HOME): sync, check x3 (C2), drift,
       # hook no-op timing, pm-context size, OpenCode MCP + plugins (C3), --install-tools. See ci/bootstrap-e2e.mjs.
       - name: Bootstrap e2e (bash, sh launcher)
-        if: matrix.shell == 'bash'
+        if: (success() || failure()) && matrix.shell == 'bash'
         run: |
           sh_exe="$BASH"
           if command -v cygpath >/dev/null; then sh_exe="$(cygpath -w "$BASH")"; fi
           node ci/bootstrap-e2e.mjs "${{ runner.os }}-bash-node${{ matrix.node == '22' && '22' || 'lts' }}" "$sh_exe" bash
 
       - name: Bootstrap e2e (pwsh, .cmd launcher)
-        if: matrix.shell == 'pwsh'
+        if: (success() || failure()) && matrix.shell == 'pwsh'
         run: node ci/bootstrap-e2e.mjs "${{ runner.os }}-pwsh-node${{ matrix.node == '22' && '22' || 'lts' }}" (Get-Process -Id $PID).Path pwsh
