@@ -5,43 +5,109 @@
       "source": "JuliusBrussee/caveman",
       "sourceType": "github",
       "skillPath": "skills/cavecrew/SKILL.md",
-      "computedHash": "c5527c994fbd4c22b36714e3b124a0f167a533d114ab164fb1d35e2123533917"
+      "computedHash": "7a5acd01a87896d82bc9cb0bfcf1bc1eb7008fb437f0bc60d692b30fd81ac084"
     },
     "caveman": {
       "source": "JuliusBrussee/caveman",
       "sourceType": "github",
       "skillPath": "skills/caveman/SKILL.md",
-      "computedHash": "d18cdf73a5f5c496d681a43a6846336b110223bdffa6817b8992529c57f1a815"
+      "computedHash": "415d43518f2b1a9498c15a445d4657117b129ee5e81b19454ce348439cc6672b"
     },
     "caveman-commit": {
       "source": "JuliusBrussee/caveman",
       "sourceType": "github",
       "skillPath": "skills/caveman-commit/SKILL.md",
-      "computedHash": "790a4eeace0be35c6691faf923518ba5bd50f1f1305d1101d09dd4971be94e00"
+      "computedHash": "c788a282fc75b981b421dfdad5d84ea7f83f946c126daa39cfc7d3f97845e193"
     },
     "caveman-compress": {
       "source": "JuliusBrussee/caveman",
       "sourceType": "github",
       "skillPath": "skills/caveman-compress/SKILL.md",
-      "computedHash": "84517cd4cf7a49d8d2bc1baf00f61bc359306c6ad9389756b6937eff958bd374"
+      "computedHash": "788d6fd86a35007845fd709fbcb788c7eda3c7dc51e63c67e276b0964d77faec"
     },
     "caveman-help": {
       "source": "JuliusBrussee/caveman",
       "sourceType": "github",
       "skillPath": "skills/caveman-help/SKILL.md",
-      "computedHash": "dd85267e76baad76995157e7b9f762dfa557cd58951ee92af0c283f48aa26537"
+      "computedHash": "0bf9ee3fc8a9258b2d5f6b8bf24ac21f0bf2e4b9b4641dbc426b74f18186f81d"
     },
     "caveman-review": {
       "source": "JuliusBrussee/caveman",
       "sourceType": "github",
       "skillPath": "skills/caveman-review/SKILL.md",
-      "computedHash": "fb7214a1c5793bae6ba8b1be4329e2e6f40dbec6dd911dfb335ad29f09c316a1"
+      "computedHash": "599330563f19b5c59c3efddffcd7e8d9098b74c29817ab422ccd3253b103fcb8"
     },
     "caveman-stats": {
       "source": "JuliusBrussee/caveman",
       "sourceType": "github",
       "skillPath": "skills/caveman-stats/SKILL.md",
-      "computedHash": "47ce2de3d6cb39a75047b5c962e4eb3da15594e7397c94103e9a104d42626553"
+      "computedHash": "4632f1611a56483df7851a0dabcc1e0c1952393cd8f5d08ddeda17f81a4e1e50"
+    },
+    "ponytail": {
+      "source": "ponytail",
+      "sourceType": "plugin",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "computedHash": "9badd22a32e19cb884e46dfa8d3aae82bb81dfa5484105b8b4f0262df823a509"
+    },
+    "graphify": {
+      "source": "graphify",
+      "sourceType": "plugin",
+      "skillPath": "skills/graphify/SKILL.md",
+      "computedHash": "fa18826744043bd2a01be169c512fdeed9d0d7558d8c4b85952f7369aca7224d"
+    },
+    "docs": {
+      "source": "anthropic/claude-code",
+      "sourceType": "builtin",
+      "skillPath": "skills/docs/SKILL.md",
+      "computedHash": "98e4fb5934042152d57bc9cb8c0736d5d8e31c6c0122b13ff5836f4c2411fa3e"
+    },
+    "docx": {
+      "source": "anthropic/claude-code",
+      "sourceType": "builtin",
+      "skillPath": "skills/docx/SKILL.md",
+      "computedHash": "00d4c61b57602f42fb99a282e5f6b9b2b9c022e7c5b2b1a368271f316addf32e"
+    },
+    "pdf": {
+      "source": "anthropic/claude-code",
+      "sourceType": "builtin",
+      "skillPath": "skills/pdf/SKILL.md",
+      "computedHash": "d1c7caf5f35eb7d37877dd7fc33a095037be2b34fb5d2f7f4d43bde3165bb4ee"
+    },
+    "xlsx": {
+      "source": "anthropic/claude-code",
+      "sourceType": "builtin",
+      "skillPath": "skills/xlsx/SKILL.md",
+      "computedHash": "1c04a305a44bc8efeca8cb6041d66899d35c380e0ec3f6ae16a84332e729d2e2"
+    },
+    "pptx": {
+      "source": "anthropic/claude-code",
+      "sourceType": "builtin",
+      "skillPath": "skills/pptx/SKILL.md",
+      "computedHash": "df42e413911724d993faff3809ab3325dc5d64bad9871a572c23cf326b4f9246"
+    },
+    "humanizer": {
+      "source": "anthropic/claude-code",
+      "sourceType": "builtin",
+      "skillPath": "skills/humanizer/SKILL.md",
+      "computedHash": "785971fe2b26dc0256d76450f3e5829eda8c3faf4c3672e39c4e4723fb1aa654"
+    },
+    "skill-creator": {
+      "source": "anthropic/claude-code",
+      "sourceType": "builtin",
+      "skillPath": "skills/skill-creator/SKILL.md",
+      "computedHash": "ef4d259b3530f242cea0b64399107443d7ca0da14d9991b0bf1456b1419c0b13"
+    },
+    "morning": {
+      "source": "anthropic/claude-code",
+      "sourceType": "builtin",
+      "skillPath": "skills/morning/SKILL.md",
+      "computedHash": "a7c4dbcb745799736991b027cceae39aae4880cc00ff43871ae5e87b38023bdd"
+    },
+    "report": {
+      "source": "opencode",
+      "sourceType": "builtin",
+      "skillPath": null,
+      "computedHash": null
     }
   }
 }

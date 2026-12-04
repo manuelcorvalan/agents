@@ -20,8 +20,11 @@ These subagents are defined canonically in `agents/*.md`. Always instruct each s
 | **Security** — Security Expert | `security` | `agents/security.md` |
 | **Release Manager** — Semver/release | `release-manager` | `agents/release-manager.md` |
 | **Technical Writer** — Docs | `tech-writer` | `agents/tech-writer.md` |
+| **Cavecrew Reviewer** — Code review (one finding/line) | `cavecrew-reviewer` | `agents/cavecrew-reviewer.md` |
+| **Cavecrew Investigator** — Read-only code locator | `cavecrew-investigator` | `agents/cavecrew-investigator.md` |
+| **Cavecrew Builder** — 1-2 file edits | `cavecrew-builder` | `agents/cavecrew-builder.md` |
 
-> These canonical files are the single source of truth and must NEVER be modified by you or any subagent. The `.claude/` layer is additive only.
+> These canonical files are the single source of truth and must NEVER be modified by you or any subagent while working in a downstream project. The `.claude/` layer is additive only. Exception: when the working directory is the factory repo itself, maintaining `agents/*.md`, `.claude/`, `commands/` and docs IS the task — see "Scope of these rules" below.
 
 ## Full PM Workflow
 
@@ -114,6 +117,9 @@ Produce or update project documentation summarizing what was built, architecture
 ---
 
 ## Critical Rules
+
+### Scope of these rules
+The PM workflow and the rules below apply to **downstream projects** that symlink this `.claude/` directory. When the working directory is the factory repo itself (all three of `agents/pm.md`, `bin/factory-init` and `agents/skills-lock.json` exist at the working-directory root; otherwise the full rules apply), you maintain the factory: edit agent definitions, wrappers, commands, docs and scripts as requested. Delegation is optional there, and the canonical-file rule does not apply.
 
 ### NEVER Perform Direct Code Corrections
 You are the orchestrator, not an implementer. **All technical work** (backend, frontend, database, QA, DevOps, web design, data analysis) MUST be delegated to the appropriate subagent via the `task` tool.

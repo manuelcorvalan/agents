@@ -1,6 +1,6 @@
 # opencode-agents v2 — Dual Platform (OpenCode + Claude Code)
 
-Equipo de 15 agentes AI especializados (PM, PO, Business, Backend, Frontend, Database, QA, Web Design, Data Analyst, DevOps, Reporting, Architect, Security, Release Manager, Technical Writer) que funciona **seamlessly** en [OpenCode](https://opencode.ai) y [Claude Code](https://claude.ai/code). Mismo repo, mismos agentes, dos plataformas.
+Equipo de 18 agentes AI especializados (PM, PO, Business, Backend, Frontend, Database, QA, Web Design, Data Analyst, DevOps, Reporting, Architect, Security, Release Manager, Technical Writer, + 3 cavecrew: reviewer, investigator, builder) que funciona **seamlessly** en [OpenCode](https://opencode.ai) y [Claude Code](https://claude.ai/code). Mismo repo, mismos agentes, dos plataformas.
 
 En OpenCode podés elegir el motor de modelos: **[DeepSeek](#opción-a--deepseek)** (API por token) o **[Claude Code](#opción-b--claude-code-plugin)** (tu suscripción `claude login` vía plugin). En Claude Code los modelos los gestiona la propia herramienta.
 
@@ -394,6 +394,9 @@ Habilitados para **Architect**, **Web Design**, **PO**, **PM** y (mermaid) **Tec
 | **Security** | `subagent` | `deepseek-v4-flash` | Threat modeling, secret-scan, dependency audit, gate de seguridad |
 | **Release Manager** | `subagent` | `deepseek-v4-flash` | Versionado semver, changelog, release notes, rollback |
 | **Technical Writer** | `subagent` | `deepseek-v4-flash` | API docs, runbooks, changelog, setup guides |
+| **Cavecrew Reviewer** | `subagent` | `deepseek-v4-flash` | Code review: un finding por línea, severity-tagged (🔴 bug / 🟡 risk / 🔵 nit / ❓ question) |
+| **Cavecrew Investigator** | `subagent` | `deepseek-v4-flash` | Localizador de código read-only: `file:line` por símbolo, sin proponer fixes |
+| **Cavecrew Builder** | `subagent` | `deepseek-v4-flash` | Edición quirúrgica de 1-2 archivos (typos, renames, rewrites acotados) |
 
 > `all` = usable como agente primario (vos) y como subagente (vía PM).  
 > La columna **Modelo** aplica al modo DeepSeek. Si elegís el [plugin Claude Code](#opción-b--claude-code-plugin), ajustá `model:` en `agents/*.md` a `claude-code/sonnet` (o `claude-code/haiku` para tareas rápidas, `claude-code/opus` para las más complejas). En Claude Code standalone, los modelos los gestiona la propia herramienta.
@@ -435,10 +438,12 @@ Detalles por herramienta:
 | `agents/*.md` | Directo (definiciones de agentes) | Referenciado por `.claude/CLAUDE.md` |
 | `commands/*.md` | Slash commands | — |
 | `.claude/CLAUDE.md` | — | PM workflow + referencias a agentes |
+| `CLAUDE.md` (raíz) | — | Guía de mantenimiento del repo factory (no se symlinkea) |
 | `.claude/agents/*.md` | — | Subagent wrappers (Claude Code) |
 | `.claude/commands/*.md` | — | Slash commands |
 | `.claude/settings.json` | — | MCP (Jira + context7/repomix/mermaid/excalidraw) |
-| `opencode.json` | MCP (Jira + context7/repomix/mermaid/excalidraw) + permisos por agente (codegraph, context7, repomix, mermaid, excalidraw) + plugin claude-code (opcional) | — |
+| `opencode.json` | MCP (Jira + context7/repomix/mermaid/excalidraw) + permisos por agente (codegraph, graphify, context7, repomix, mermaid, excalidraw, jira) + plugin claude-code (opcional) | — |
+| `.opencode/` | Plugin + skill Graphify (`plugins/graphify.js`, `skills/graphify/`) | — |
 | `~/.config/opencode/opencode.json` | Plugin RTK + MCP (CodeGraph + context7/repomix/mermaid/excalidraw) + plugin claude-code (opcional) + skills caveman + permisos globales (global) | — |
 | `~/.config/opencode/AGENTS.md` | Base caveman + guía CodeGraph (global) | — |
 | `.env` | Compartido | Compartido |
@@ -493,6 +498,22 @@ La software factory integra un pipeline de calidad con **fases y gates** que el 
 
 Referencias: `STANDARDS.md` (DoD/DoR/gates), `templates/` (formatos canónicos), `docs/adr/` (decisiones), `docs/metrics.md` (KPIs), `.github/workflows/ci.yml` (pipeline CI), `bin/factory-init` (inicialización).
 
+### Verificar skills (`bin/skills-verify`)
+
+`bin/skills-verify` compara las skills instaladas contra `agents/skills-lock.json`. El `computedHash` de cada skill es el SHA-256 de su `SKILL.md`. Las skills `builtin` con `skillPath: null` (hoy solo `report`) se reportan como `SKIP`. Busca las copias instaladas en `~/.config/opencode/skills`, `.opencode/skills`, `~/.claude/plugins/marketplaces/*/skills` y `~/.claude/skills/synced/*`, así que los hashes corresponden a la instalación local: otra máquina o el CI pueden reportar `MISSING`/`DRIFT`.
+
+```bash
+bin/skills-verify              # verifica todas las skills del lock
+bin/skills-verify --self-test  # autochequeo (hash SHA-256 + parseo del lock)
+```
+
+| Exit code | Significado |
+|---|---|
+| `0` | Todas las skills `OK` o `SKIP` |
+| `1` | Alguna skill `MISSING` (no instalada) o `DRIFT` (hash distinto) |
+
+Después de actualizar una skill, refrescá su `computedHash` en `agents/skills-lock.json`; si no, `skills-verify` la reporta como `DRIFT`.
+
 ## Estructura del proyecto
 
 ```
@@ -503,7 +524,7 @@ opencode-agents/
 ├── .gitignore
 ├── .claude/                # Claude Code layer (v2)
 │   ├── CLAUDE.md           # PM orquestador para Claude Code
-│   ├── agents/             # Wrappers mínimos — registran subagentes (14)
+│   ├── agents/             # Wrappers mínimos — registran subagentes (17: 14 roles + 3 cavecrew)
 │   │   ├── po.md
 │   │   ├── business.md
 │   │   ├── backend.md
@@ -517,7 +538,8 @@ opencode-agents/
 │   │   ├── architect.md
 │   │   ├── security.md
 │   │   ├── release-manager.md
-│   │   └── tech-writer.md
+│   │   ├── tech-writer.md
+│   │   └── cavecrew-*.md   # cavecrew-builder, cavecrew-investigator, cavecrew-reviewer
 │   ├── commands/           # Slash commands para Claude Code (5)
 │   │   ├── pm.md
 │   │   ├── po.md
@@ -528,6 +550,11 @@ opencode-agents/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml          # Pipeline CI (lint + build + tests + secret-scan + audit)
+├── .opencode/              # Plugin y skill Graphify versionados (OpenCode)
+│   ├── plugins/
+│   │   └── graphify.js
+│   └── skills/
+│       └── graphify/
 ├── agents/                 # Definiciones canónicas de agentes (single source of truth)
 │   ├── pm.md
 │   ├── po.md
@@ -543,7 +570,11 @@ opencode-agents/
 │   ├── architect.md
 │   ├── security.md
 │   ├── release-manager.md
-│   └── tech-writer.md
+│   ├── tech-writer.md
+│   ├── cavecrew-builder.md
+│   ├── cavecrew-investigator.md
+│   ├── cavecrew-reviewer.md
+│   └── skills-lock.json    # Lock de skills (computedHash = SHA-256 de cada SKILL.md)
 ├── commands/               # Slash commands para OpenCode
 │   ├── pm.md
 │   ├── po.md
@@ -551,9 +582,11 @@ opencode-agents/
 │   ├── report.md
 │   └── devops.md
 ├── bin/
-│   └── factory-init        # Inicializa la estructura de la software factory
+│   ├── factory-init        # Inicializa la estructura de la software factory
+│   ├── skills-verify       # Verifica skills instaladas vs agents/skills-lock.json (SHA-256 de cada SKILL.md; `--self-test`)
+│   └── sprint-report       # Entry point cron del reporte diario de sprint
 ├── docs/                   # Documentación de la software factory
-│   ├── adr/                # Architecture Decision Records
+│   ├── adr/                # Architecture Decision Records (0001-0004: record-architecture-decisions, serena-vs-codegraph, mcp-additions-playwright-and-db, no-build-step)
 │   ├── kb/                 # Knowledge base
 │   └── metrics.md          # KPIs y métricas
 ├── templates/              # Formatos canónicos de artefactos
@@ -563,6 +596,7 @@ opencode-agents/
 │   ├── test-plan.md
 │   ├── runbook.md
 │   └── retro.md
+├── CLAUDE.md               # Guía para mantener la factory con Claude Code (≠ .claude/CLAUDE.md, el PM orquestador)
 ├── STANDARDS.md            # DoD/DoR/convenciones/gates (fuente de verdad de calidad)
 ├── config.json             # Referencia: provider/modelos/permisos (global ~/.config/opencode/config.json) — no se lee a nivel proyecto
 ├── opencode.json           # MCP + permisos por agente (OpenCode)
