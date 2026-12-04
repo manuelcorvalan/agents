@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""skills-verify — verify installed skills match agents/skills-lock.json.
+
+Usage:
+  skills-verify              verify every skill in the lock against installed copies
+  skills-verify --self-test  run the built-in self-check (hashing + lock parse)
+
+Hash convention: `computedHash` is the SHA-256 (hex, lowercase) of the skill's
+`SKILL.md` file bytes. Skills with no vendored SKILL.md (sourceType "builtin"
+and a null skillPath, e.g. the OpenCode `report` skill) are reported SKIP.
+
+Exit codes: 0 = all OK/SKIP, 1 = any MISSING or DRIFT.
+"""
+import glob
+import hashlib
+import json
+import os
+import sys
+
+FACTORY_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+LOCK_PATH = os.path.join(FACTORY_ROOT, "agents", "skills-lock.json")
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def skill_roots():
+    home = os.path.expanduser("~")
+    roots = [
+        os.environ.get(
+            "OPENCODE_SKILLS_DIR",
+            os.path.join(home, ".config", "opencode", "skills"),
+        ),
+        os.path.join(FACTORY_ROOT, ".opencode", "skills"),
+    ]
+    roots.extend(sorted(glob.glob(os.path.join(home, ".claude", "plugins", "marketplaces", "*", "skills"))))
+    roots.extend(sorted(glob.glob(os.path.join(home, ".claude", "skills", "synced", "*"))))
+    return roots
+
+
+def resolve_skill(name):
+    for root in skill_roots():
+        p = os.path.join(root, name, "SKILL.md")
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def self_test():
+    ok = True
+    # Hashing sanity: SHA-256("abc") is a fixed, well-known vector.
+    expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    got = hashlib.sha256(b"abc").hexdigest()
+    if got != expected:
+        print("FAIL sha256 self-check: expected %s, got %s" % (expected, got))
+        ok = False
+    else:
+        print('PASS sha256 self-check (SHA-256 of "abc")')
+    try:
+        with open(LOCK_PATH) as f:
+            data = json.load(f)
+        assert isinstance(data.get("skills"), dict), "lock missing 'skills' object"
+        print("PASS lock parse (%d skills)" % len(data["skills"]))
+    except Exception as e:  # noqa: BLE001
+        print("FAIL lock parse: %s" % e)
+        ok = False
+    return 0 if ok else 1
+
+
+def main():
+    if "--self-test" in sys.argv:
+        return self_test()
+    with open(LOCK_PATH) as f:
+        data = json.load(f)
+    skills = data.get("skills", {})
+    failed = False
+    ok = skip = 0
+    for name in sorted(skills):
+        entry = skills[name]
+        path = entry.get("skillPath")
+        expected = entry.get("computedHash")
+        if path is None or expected is None:
+            print("SKIP %s (built-in, not file-verifiable)" % name)
+            skip += 1
+            continue
+        found = resolve_skill(name)
+        if found is None:
+            print("MISSING %s (no installed SKILL.md found)" % name)
+            failed = True
+            continue
+        got = sha256_file(found)
+        if got == expected:
+            print("OK %s" % name)
+            ok += 1
+        else:
+            print("DRIFT %s (expected %s, got %s)" % (name, expected, got))
+            failed = True
+    print("summary: %d ok, %d skip, %d missing/drift" % (ok, skip, len(skills) - ok - skip))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

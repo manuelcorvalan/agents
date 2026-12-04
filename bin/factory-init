@@ -12,6 +12,8 @@
 #   2. Copies .env.example -> <project>/.env  (only if .env does NOT exist).
 #   3. Copies templates/    -> <project>/templates/  (PRD, etc.).
 #   4. Runs `codegraph init` inside the project if the codegraph CLI exists.
+#   5. Documents graphify plugin/skills install + restore (tracked in the
+#      factory under .opencode/plugins + .opencode/skills).
 #
 # Claude Code alternative (NOT symlinked into ~/.config):
 #   ln -s <factory-root>/.claude  <project>/.claude
@@ -151,6 +153,23 @@ cat <<EOF
   Claude Code does NOT use ~/.config symlinks. Wire the factory manually:
     ln -s "$FACTORY_ROOT/.claude" "$PROJECT/.claude"
   (.claude/ must live inside the project working directory to be detected.)
+EOF
+
+# 7. Graphify plugin + skills (documented, not automated)
+log "== Graphify =="
+cat <<EOF
+  graphify plugin + skills are tracked in the factory repo (see .gitignore):
+    $FACTORY_ROOT/.opencode/plugins/graphify.js
+    $FACTORY_ROOT/.opencode/skills/graphify/
+  Install into a project (symlink keeps updates in sync):
+    mkdir -p "$PROJECT/.opencode"
+    ln -s "$FACTORY_ROOT/.opencode/plugins" "$PROJECT/.opencode/plugins"
+    ln -s "$FACTORY_ROOT/.opencode/skills"  "$PROJECT/.opencode/skills"
+  Or copy (project-local, no factory dependency):
+    cp -R "$FACTORY_ROOT/.opencode/plugins" "$PROJECT/.opencode/plugins"
+    cp -R "$FACTORY_ROOT/.opencode/skills"  "$PROJECT/.opencode/skills"
+  Restore (after accidental deletion) — re-checkout from git:
+    git -C "$FACTORY_ROOT" checkout -- .opencode/plugins .opencode/skills
 EOF
 
 log "done."

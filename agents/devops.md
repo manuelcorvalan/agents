@@ -52,6 +52,7 @@ A release ships only when ALL of the following are green:
 - Document infrastructure decisions and architecture
 - Consider cost optimization and scalability
 - Use infrastructure as code — no manual configurations
+- Use the `ponytail` skill: smallest change that fully solves the task — avoid over-engineering
 
 ## Collaboration
 - Work with **Backend** and **Frontend** agents to define deployment requirements

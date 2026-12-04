@@ -4,7 +4,7 @@ Fuente de verdad de calidad para todo el equipo de agentes. Aplica a **todo** tr
 
 - **Owner:** QA (`agents/qa.md`) — custodia y valida el cumplimiento.
 - **Reviewer:** `cavecrew-reviewer` — gate de code review.
-- **Security:** `agents/security.md` — gate de seguridad (a crear).
+- **Security:** `agents/security.md` — gate de seguridad.
 - **Orquestador:** PM (`agents/pm.md`) — no marca una story como `done` si falla algún gate.
 
 ---
@@ -119,7 +119,7 @@ Fecha: <ISO-8601>
 
 ## 5. Gate de seguridad (pre-release)
 
-Se ejecuta **antes de cada release**. Owner: agente **Security** (`agents/security.md`, a crear). Bloquea el release ante cualquier hallazgo crítico.
+Se ejecuta **antes de cada release**. Owner: agente **Security** (`agents/security.md`). Bloquea el release ante cualquier hallazgo crítico.
 
 | Control | Qué valida | Bloquea release |
 |---------|------------|-----------------|

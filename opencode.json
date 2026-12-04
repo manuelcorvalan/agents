@@ -88,6 +88,7 @@
     "backend": {
       "permission": {
         "codegraph_*": "allow",
+        "graphify_*": "allow",
         "context7_*": "allow",
         "repomix_*": "deny",
         "mermaid_*": "deny",
@@ -97,6 +98,7 @@
     "frontend": {
       "permission": {
         "codegraph_*": "allow",
+        "graphify_*": "allow",
         "context7_*": "allow",
         "repomix_*": "deny",
         "mermaid_*": "deny",
@@ -106,6 +108,7 @@
     "database": {
       "permission": {
         "codegraph_*": "allow",
+        "graphify_*": "allow",
         "context7_*": "allow",
         "repomix_*": "deny",
         "mermaid_*": "deny",
@@ -115,6 +118,7 @@
     "data-analyst": {
       "permission": {
         "codegraph_*": "allow",
+        "graphify_*": "allow",
         "context7_*": "deny",
         "repomix_*": "deny",
         "mermaid_*": "deny",
@@ -124,6 +128,7 @@
     "qa": {
       "permission": {
         "codegraph_*": "allow",
+        "graphify_*": "allow",
         "context7_*": "allow",
         "repomix_*": "deny",
         "mermaid_*": "deny",
@@ -151,6 +156,7 @@
     "architect": {
       "permission": {
         "codegraph_*": "allow",
+        "graphify_*": "allow",
         "context7_*": "allow",
         "repomix_*": "allow",
         "mermaid_*": "allow",
@@ -160,6 +166,7 @@
     "security": {
       "permission": {
         "codegraph_*": "allow",
+        "graphify_*": "allow",
         "context7_*": "allow",
         "repomix_*": "deny",
         "mermaid_*": "deny",

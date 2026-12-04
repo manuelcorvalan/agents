@@ -51,9 +51,11 @@ Date: <ISO-8601>
 
 ## Guidelines
 - Use `codegraph_explore` to trace data flows from entry points (controllers, handlers) to sinks before declaring a path safe.
+- Use the `graphify` skill as a CodeGraph alternative: query the knowledge graph when `graphify-out/` exists.
 - Use Context7 (`resolve-library-id` then `query-docs`) for up-to-date security advisories, safe configuration, and correct API usage.
 - Report findings by severity with evidence and a concrete remediation — never vague warnings.
 - Prefer secure-by-default: deny by default, validate at boundaries, fail closed.
 - Never commit secrets; require `{env:...}` / environment variables (see README).
 - Treat any leaked secret as compromised: rotate, don't just delete.
 - Keep the security report archived alongside the code review receipt.
+- Use the `ponytail` skill: smallest change that fully solves the task — avoid over-engineering

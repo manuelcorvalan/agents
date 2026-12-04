@@ -10,7 +10,10 @@
 .env
 
 # --- OpenCode — runtime artifacts (generated at runtime) -------------------
-.opencode/
+# Ignore everything under .opencode/ EXCEPT the tracked graphify plugin + skills.
+.opencode/*
+!.opencode/plugins/
+!.opencode/skills/
 
 # --- CodeGraph — index (regenerable via `codegraph init`) ------------------
 .codegraph/
@@ -19,6 +22,8 @@
 .claude/cache/
 .claude/logs/
 .claude/tmp/
+.claude/settings.local.json
+.claude/settings.json.*.bak
 
 # --- Node.js / JavaScript --------------------------------------------------
 node_modules/
@@ -35,3 +40,6 @@ yarn-error.log*
 *.swp
 *.swo
 *~
+
+# Python bytecode
+__pycache__/
