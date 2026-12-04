@@ -1,6 +1,9 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "autoupdate": false,
+  "instructions": [
+    ".opencode/plugins/caveman/rules/caveman-activate.md"
+  ],
   "plugins": [
     "@dietrichgebert/ponytail@5.3.3"
   ],
