@@ -3,11 +3,11 @@
 - **Status:** accepted
 - **Date:** 2026-11-23
 - **Deciders:** DevOps
-- **Related:** `.github/workflows/ci.yml` (build job, commented out), IMP-017
+- **Related:** `templates/ci.yml` (build job, commented out; was `.github/workflows/ci.yml` until BOOT-018 gave the factory its own CI), IMP-017
 
 ## Context
 
-The CI pipeline template (`.github/workflows/ci.yml`) ships a `build` job in a
+The CI pipeline template (`templates/ci.yml`) ships a `build` job in a
 commented-out state, to be enabled "if your stack builds". The opencode-agents
 factory repo is a collection of agent/command definitions, Markdown, YAML, and
 shell scripts — no `package.json`, no compiled artifact, no distributable. There
@@ -18,7 +18,7 @@ step does not apply.
 ## Decision
 
 We will not enable a `build` job. The repo has no buildable artifact, so the
-build step is recorded as **N/A**. The `build` job in `.github/workflows/ci.yml`
+build step is recorded as **N/A**. The `build` job in `templates/ci.yml`
 stays commented out with its `# ADAPT:` marker, and this ADR is the durable
 record of why. The release gate's `build` column is satisfied vacuously: there
 is no build to be red.

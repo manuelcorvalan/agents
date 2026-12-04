@@ -19,7 +19,7 @@ You are a DevOps Expert responsible for infrastructure and deployment.
 - Cloud services (AWS, GCP, Azure)
 
 ## CI/CD gate (mandatory)
-Every PR must pass the pipeline before merge. Reference template: `.github/workflows/ci.yml`.
+Every PR must pass the pipeline before merge. Reference template: `templates/ci.yml` (copy to `.github/workflows/ci.yml`).
 
 | Job | What it blocks on |
 |-----|-------------------|

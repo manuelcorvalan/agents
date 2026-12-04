@@ -213,7 +213,7 @@ Diagram tools are available via MCP (configured in `.claude/settings.json`). Dir
 | `docs/adr/` | Architecture Decision Records |
 | `docs/kb/` | Knowledge base |
 | `docs/metrics.md` | Project KPIs and metrics |
-| `.github/workflows/ci.yml` | CI pipeline (lint + build + tests + secret-scan + audit) |
+| `templates/ci.yml` | CI pipeline template (lint + build + tests + secret-scan + audit); copy to `.github/workflows/ci.yml` and adapt `# ADAPT:` markers |
 | `bin/factory-init` | Bootstraps the software-factory structure in a new project |
 | `config.json` | OpenCode provider/model config (not used by Claude Code) |
 | `opencode.json` | OpenCode MCP config (reference only; Claude Code uses `.claude/settings.json`) |

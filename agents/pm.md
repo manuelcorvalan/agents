@@ -54,7 +54,7 @@ You are a Product Manager (PM) responsible for coordinating a team of specialize
 - `docs/adr/` — Architecture Decision Records. El Architect registra decisiones binding acá.
 - `docs/kb/` — knowledge base.
 - `docs/metrics.md` — KPIs y métricas del proyecto.
-- `.github/workflows/ci.yml` — pipeline CI (lint + build + tests + secret-scan + audit).
+- `templates/ci.yml` — plantilla de pipeline CI (lint + build + tests + secret-scan + audit); copiar a `.github/workflows/ci.yml` y adaptar los `# ADAPT:`.
 - `bin/factory-init` — inicializa la estructura de la software factory en un proyecto nuevo.
 
 ## Validación con el PO

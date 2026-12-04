@@ -15,7 +15,7 @@ bin/skills-verify               # check installed skills against agents/skills-l
 bin/skills-verify --self-test   # built-in self-check (hashing + lock parse)
 bin/factory-init --check <project>   # read-only: tools vs tools.lock.json, .opencode/.factory-manifest.json drift, skills lock; exit 0 ok / 1 drift / 2 usage
 bin/factory-init --sync <project>    # copy agents/commands/skills/plugins into <project>/.opencode/ + manifest; never overwrites .env or user-edited files
-node --test bin/                     # factory-init test suite (no package.json, Node >= 22)
+node --test "bin/*.test.mjs" "claude/hooks/*.test.mjs"   # unit tests (no package.json; Node 22 needs the globs, not dirs)
 bin/factory-init.legacy.sh <project> --dry-run   # old bash bootstrap (global ~/.config/opencode symlinks); kept until BOOT-020/021
 bin/sprint-report               # cron entry point: checks Jira env and prints the prompt for the Reporting agent
 ```
@@ -24,7 +24,7 @@ bin/sprint-report               # cron entry point: checks Jira env and prints t
 
 Env vars come from `.env` (template `.env.example`), loaded by direnv (`.envrc` = `dotenv`) or `set -a && source .env && set +a`.
 
-`.github/workflows/ci.yml` is the factory's own CI (BOOT-018): `node --test bin/ claude/hooks/`, `claude plugin validate .`, gitleaks, and `ci/bootstrap-e2e.mjs` (real `--sync`/`--check` on a fixture project with `.factory` as submodule, fake HOME) on ubuntu/macos/windows x Node 22/LTS x bash/pwsh. `templates/ci.yml` is the generic downstream Node template with `# ADAPT:` markers (lint, test, gitleaks, npm audit).
+`.github/workflows/ci.yml` is the factory's own CI (BOOT-018): `node --test "bin/*.test.mjs" "claude/hooks/*.test.mjs"`, `claude plugin validate .`, gitleaks, and `ci/bootstrap-e2e.mjs` (real `--sync`/`--check` on a fixture project with `.factory` as submodule, fake HOME) on ubuntu/macos/windows x Node 22/LTS x bash/pwsh. `templates/ci.yml` is the generic downstream Node template with `# ADAPT:` markers (lint, test, gitleaks, npm audit).
 
 ## Architecture: one agent, several files
 
