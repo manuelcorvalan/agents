@@ -1,0 +1,287 @@
+#!/usr/bin/env node
+// factory-init.mjs — wires the opencode-agents factory into a project (ADR-0005).
+// Node >= 22, stdlib only, no package.json (ADR-0004). Same code path on Linux, macOS, Windows.
+//
+// Usage:
+//   node bin/factory-init.mjs --check [project]   read-only drift report (default project: .)
+//   node bin/factory-init.mjs --help
+//
+// Exit codes: 0 = no drift (warnings allowed), 1 = drift found, 2 = usage error.
+// Not implemented yet (later stories): --sync (BOOT-003), --hook (BOOT-004),
+// --install-tools (BOOT-006), --global. They are rejected as usage errors.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const SCRIPT = fileURLToPath(import.meta.url);
+export const FACTORY_ROOT = path.resolve(path.dirname(SCRIPT), '..');
+export const MANIFEST = '.opencode/.factory-manifest.json';
+const IS_WIN = process.platform === 'win32';
+
+const USAGE = `Usage:
+  node bin/factory-init.mjs --check [project]   read-only drift report (no writes)
+  node bin/factory-init.mjs --help
+
+Exit codes: 0 = no drift, 1 = drift found, 2 = usage error.`;
+
+// ---------------------------------------------------------------------------
+// Arg parser. Add new modes to MODES (e.g. '--sync' in BOOT-003).
+// ---------------------------------------------------------------------------
+export const MODES = { '--check': (opts) => check(opts) };
+
+export function parseArgs(argv) {
+  const out = { mode: null, project: null, error: null };
+  for (const a of argv) {
+    if (a === '-h' || a === '--help') return { ...out, mode: '--help' };
+    if (a.startsWith('-')) {
+      if (!(a in MODES)) return { ...out, error: `unknown option: ${a}` };
+      if (out.mode) return { ...out, error: `only one mode allowed (got ${out.mode} and ${a})` };
+      out.mode = a;
+    } else {
+      if (out.project) return { ...out, error: `unexpected argument: ${a}` };
+      out.project = a;
+    }
+  }
+  if (!out.mode) return { ...out, error: 'missing mode (e.g. --check)' };
+  return { ...out, project: path.resolve(out.project ?? '.') };
+}
+
+// ---------------------------------------------------------------------------
+// Hashing. Bytes as checked out (ADR-0005); lock hashes are LF bytes.
+// ---------------------------------------------------------------------------
+export const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+const toLF = (buf) => Buffer.from(buf.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
+
+// True if buf hashes to expected as-is, or after CRLF -> LF (a CRLF checkout of an LF-locked file).
+export function hashMatches(buf, expected) {
+  if (sha256(buf) === expected) return true;
+  return buf.includes('\r\n') && sha256(toLF(buf)) === expected;
+}
+
+// Shell-quote for the user's shell. POSIX: single quotes, nothing expands inside. Windows (cmd/pwsh):
+// double quotes; Windows paths cannot contain `"`, the escape only guards odd input.
+// shortcut: pwsh still expands `$`/backtick and cmd `%VAR%` inside double quotes; upgrade to pwsh single quotes if paths with those chars show up.
+export const q = (p, win = IS_WIN) => win
+  ? (/[\s"'&;|<>()$`^%,]/.test(p) ? `"${p.replaceAll('"', '\\"')}"` : p)
+  : (/^[\w@%+=:,./-]+$/.test(p) ? p : `'${p.replaceAll("'", "'\\''")}'`);
+const selfCmd = (args) => `node ${q(SCRIPT)} ${args}`;
+
+// ---------------------------------------------------------------------------
+// Manifest: { factorySha, files: { "<project-relative posix path>": sha256 } }
+// ---------------------------------------------------------------------------
+export function readManifest(project) {
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(project, MANIFEST), 'utf8'));
+    return m && typeof m.files === 'object' && m.files ? m : null;
+  } catch {
+    return null;
+  }
+}
+
+export function factorySha(factory) {
+  const r = spawnSync('git', ['-C', factory, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.trim() : 'nogit';
+}
+
+// Files --sync owns (ADR-0005 "What --sync does", step 1): project-relative path -> source path.
+// Shared with --sync (BOOT-003).
+// [source dir, project dir, recursive]. agents/ and commands/ copy *.md only (agents/ also holds skills-lock.json).
+const PLAN_DIRS = [
+  ['agents', '.opencode/agents', false],
+  ['commands', '.opencode/commands', false],
+  ['.opencode/skills', '.opencode/skills', true],
+  ['.opencode/plugins', '.opencode/plugins', true],
+];
+
+function walk(dir, rel, recursive, out) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { if (recursive) walk(p, `${rel}/${e.name}`, true, out); }
+    else if (e.isFile() && (recursive || e.name.endsWith('.md'))) out.push([`${rel}/${e.name}`, p]);
+  }
+}
+
+export function plan(factory) {
+  const files = [];
+  for (const [src, dst, recursive] of PLAN_DIRS) {
+    const dir = path.join(factory, src);
+    if (fs.existsSync(dir)) walk(dir, dst, recursive, files);
+  }
+  const oc = path.join(factory, 'opencode.json');
+  if (fs.existsSync(oc)) files.push(['.opencode/opencode.json', oc]);
+  return Object.fromEntries(files.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+// Each check returns items: { level: 'ok'|'warn'|'fail', line, fix? }.
+export function checkManifest(factory, project) {
+  const sync = selfCmd(`--sync ${q(project)}`);
+  const m = readManifest(project);
+  if (!m) return [{ level: 'fail', line: `NO_MANIFEST ${MANIFEST}`, fix: sync }];
+  const items = [];
+  if (m.factorySha !== factorySha(factory)) items.push({ level: 'fail', line: `STALE_FACTORY_SHA ${m.factorySha}`, fix: sync });
+  const owned = plan(factory);
+  for (const [rel, src] of Object.entries(owned)) {
+    const dst = path.join(project, ...rel.split('/'));
+    const st = fs.statSync(dst, { throwIfNoEntry: false });
+    if (!st?.isFile()) { items.push({ level: 'fail', line: `MISSING ${rel}${st ? ' (not a file)' : ''}`, fix: sync }); continue; }
+    const d = sha256(fs.readFileSync(dst));
+    // Edited by the user: --sync leaves it alone, so the fix moves it to <file>.bak first (refuses to
+    // overwrite an existing .bak). Two separate commands: PowerShell 5.1 has no `&&`.
+    const bak = `node -e "const a=process.argv[1];fs.copyFileSync(a,a+'.bak',fs.constants.COPYFILE_EXCL);fs.rmSync(a)" ${q(dst)}`;
+    if (d !== m.files[rel]) items.push({ level: 'fail', line: `MODIFIED ${rel}`, fix: [bak, sync] });
+    else if (d !== sha256(fs.readFileSync(src))) items.push({ level: 'fail', line: `STALE ${rel}`, fix: sync });
+  }
+  // No longer factory-owned: the project still works, so warn only (exit stays 0, like optional tools).
+  for (const rel of Object.keys(m.files)) {
+    if (!(rel in owned)) items.push({ level: 'warn', line: `ORPHAN ${rel} (in manifest, no longer shipped by the factory)`, fix: sync });
+  }
+  if (!items.some((i) => i.level === 'fail')) items.push({ level: 'ok', line: `OK ${Object.keys(m.files).length} owned files` });
+  return items;
+}
+
+// ---------------------------------------------------------------------------
+// Skills verify: port of bin/skills-verify (same lock, roots, order, statuses).
+// ---------------------------------------------------------------------------
+const globDirs = (base, sub = '') => {
+  // Python glob '*': existing entries, hidden names skipped, sorted by full path.
+  let names;
+  try { names = fs.readdirSync(base); } catch { return []; }
+  return names.filter((n) => !n.startsWith('.')).map((n) => path.join(base, n, sub))
+    .filter((p) => fs.existsSync(p)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+};
+
+export function skillRoots(factory, home = os.homedir(), env = process.env) {
+  return [
+    env.OPENCODE_SKILLS_DIR ?? path.join(home, '.config', 'opencode', 'skills'),
+    path.join(factory, '.opencode', 'skills'),
+    ...globDirs(path.join(home, '.claude', 'plugins', 'marketplaces'), 'skills'),
+    ...globDirs(path.join(home, '.claude', 'skills', 'synced')),
+  ];
+}
+
+function resolveSkill(roots, name) {
+  for (const root of roots) {
+    const p = path.join(root, name, 'SKILL.md');
+    try { if (fs.statSync(p).isFile()) return p; } catch { /* not in this root */ }
+  }
+  return null;
+}
+
+export function checkSkills(factory, home, env) {
+  const lockPath = path.join(factory, 'agents', 'skills-lock.json');
+  const skills = JSON.parse(fs.readFileSync(lockPath, 'utf8')).skills ?? {};
+  const roots = skillRoots(factory, home, env);
+  const repin = 'or, if the new content is intended, update computedHash in agents/skills-lock.json';
+  const items = [];
+  let ok = 0, skip = 0;
+  const names = Object.keys(skills).sort();
+  for (const name of names) {
+    // Name becomes a path segment under each root: no separators or traversal.
+    if (/[\\/]/.test(name) || name.includes('..')) {
+      items.push({ level: 'fail', line: `LOCK_ERROR invalid skill name ${JSON.stringify(name)}`, fix: 'fix the entry in agents/skills-lock.json' }); continue;
+    }
+    const { skillPath, computedHash } = skills[name];
+    if (skillPath == null || computedHash == null) {
+      items.push({ level: 'ok', line: `SKIP ${name} (built-in, not file-verifiable)` }); skip++; continue;
+    }
+    const found = resolveSkill(roots, name);
+    const restore = (p) => p && p.startsWith(path.join(factory, '.opencode', 'skills') + path.sep)
+      ? `git -C ${q(factory)} checkout -- ${path.relative(factory, p).split(path.sep).join('/')}`
+      : `reinstall ${name} from ${skills[name].source} (${skills[name].sourceType}) ${repin}`;
+    if (!found) { items.push({ level: 'fail', line: `MISSING ${name} (no installed SKILL.md found)`, fix: restore(null) }); continue; }
+    const buf = fs.readFileSync(found);
+    if (hashMatches(buf, computedHash)) { items.push({ level: 'ok', line: `OK ${name}` }); ok++; }
+    else items.push({ level: 'fail', line: `DRIFT ${name} (expected ${computedHash}, got ${sha256(buf)})`, fix: restore(found) });
+  }
+  items.push({ level: 'ok', line: `summary: ${ok} ok, ${skip} skip, ${names.length - ok - skip} missing/drift` });
+  return items;
+}
+
+// ---------------------------------------------------------------------------
+// Tools: node, git, rtk vs tools.lock.json. Optional tools only warn.
+// ---------------------------------------------------------------------------
+export function parseVersion(s) {
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(s ?? '');
+  return m ? m.slice(1, 4).map(Number) : null;
+}
+
+export function cmpVersion(a, b) {
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+  return 0;
+}
+
+function toolVersion(cmd) {
+  // No shell: git/rtk ship as .exe on Windows, which spawn resolves without PATHEXT.
+  const r = spawnSync(cmd, ['--version'], { encoding: 'utf8', timeout: 10000 });
+  return r.status === 0 ? (r.stdout || r.stderr).trim() : null;
+}
+
+const TOOL_FIX = {
+  node: 'install Node.js 22 LTS or newer: https://nodejs.org/en/download',
+  git: IS_WIN ? 'install Git for Windows: winget install --id Git.Git -e' : 'install git with your package manager (e.g. apt install git, brew install git)',
+  rtk: selfCmd('--install-tools'),
+};
+
+export function checkTools(factory, probe = toolVersion) {
+  const lock = JSON.parse(fs.readFileSync(path.join(factory, 'tools.lock.json'), 'utf8')).tools ?? {};
+  const items = [];
+  for (const [name, pin] of Object.entries(lock)) {
+    const bad = pin.required ? 'fail' : 'warn';
+    const raw = name === 'node' ? process.version : probe(name);
+    const v = parseVersion(raw);
+    const fix = TOOL_FIX[name];
+    const want = pin.version ? `== ${pin.version}` : pin.min ? `>= ${pin.min}` : 'present';
+    if (!raw) { items.push({ level: bad, line: `TOOL_MISSING ${name} (want ${want})`, fix }); continue; }
+    const tooOld = pin.min && (!v || cmpVersion(v, parseVersion(pin.min)) < 0);
+    const off = pin.version && (!v || cmpVersion(v, parseVersion(pin.version)) !== 0);
+    if (tooOld || off) items.push({ level: bad, line: `TOOL_VERSION ${name} ${v ? v.join('.') : raw} (want ${want})`, fix });
+    // `rtk --version` prints the same string for every edition, so pin.edition cannot be verified here.
+    else items.push({ level: 'ok', line: `OK ${name} ${v ? v.join('.') : raw}${pin.edition ? ` (edition ${pin.edition} not verifiable)` : ''}` });
+  }
+  return items;
+}
+
+// ---------------------------------------------------------------------------
+// --check: read-only. Add new probes to the sections list.
+// ---------------------------------------------------------------------------
+export function check({ project, factory = FACTORY_ROOT, home = os.homedir(), env = process.env, probe }) {
+  const sections = [
+    ['tools', () => checkTools(factory, probe)],
+    ['manifest', () => checkManifest(factory, project)],
+    ['skills', () => checkSkills(factory, home, env)],
+  ];
+  let failed = 0, warned = 0;
+  for (const [name, run] of sections) {
+    console.log(`== ${name} ==`);
+    let items;
+    try { items = run(); } catch (e) { items = [{ level: 'fail', line: `ERROR ${name}: ${e.message}` }]; }
+    for (const it of items) {
+      console.log(it.level === 'warn' ? `WARN ${it.line}` : it.line);
+      // Multi-step fixes print one command per line, in order.
+      if (it.fix) [it.fix].flat().forEach((f, i) => console.log(`  ${i ? 'then' : 'fix'}: ${f}`));
+      if (it.level === 'fail') failed++;
+      if (it.level === 'warn') warned++;
+    }
+  }
+  console.log(`check: ${failed} failed, ${warned} warnings`);
+  return failed ? 1 : 0;
+}
+
+export function main(argv) {
+  const opts = parseArgs(argv);
+  if (opts.mode === '--help') { console.log(USAGE); return 0; }
+  if (opts.error) { console.error(`factory-init: ${opts.error}\n${USAGE}`); return 2; }
+  if (!fs.statSync(opts.project, { throwIfNoEntry: false })?.isDirectory()) {
+    console.error(`factory-init: project is not a directory: ${opts.project}`); return 2;
+  }
+  return MODES[opts.mode](opts);
+}
+
+// Node realpaths the main module, so compare realpaths: a symlinked launch (or macOS /var -> /private/var) must still run.
+const launched = () => { try { return pathToFileURL(fs.realpathSync(process.argv[1])).href; } catch { return null; } };
+if (process.argv[1] && launched() === import.meta.url) {
+  process.exitCode = main(process.argv.slice(2));
+}
