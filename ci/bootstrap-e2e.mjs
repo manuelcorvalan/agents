@@ -92,6 +92,13 @@ try {
   assert(sub.status === 0, 'git submodule add .factory (file protocol)');
   run('git', ['commit', '-qm', 'add factory']);
   result('factory_sha', run('git', ['-C', '.factory', 'rev-parse', 'HEAD'], { quiet: true }).stdout.trim());
+  if (win) {
+    // Evidence only (unit-test failure "factorySha is nogit" on Windows): %TEMP% has an 8.3 short name; JS realpath keeps it, git prints the long one.
+    const g = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-83-'));
+    run('git', ['init', '-q', g], { quiet: true });
+    const top = run('git', ['-C', g, 'rev-parse', '--show-toplevel'], { quiet: true }).stdout.trim();
+    result('win_tmp_realpath', { tmpdir: os.tmpdir(), js: fs.realpathSync(g), native: fs.realpathSync.native(g), git: top, jsEqualsGit: fs.realpathSync(top) === fs.realpathSync(g), nativeEqualsGit: fs.realpathSync.native(top) === fs.realpathSync.native(g) });
+  }
   if (win) result('factory_eol_pm_md', fs.readFileSync(path.join(P, '.factory', 'agents', 'pm.md'), 'latin1').includes('\r\n') ? 'crlf' : 'lf');
 
   // ---------- --sync (explicit, real) then --check x3 (C2: codegraph initialize after pre-warm) ----------
