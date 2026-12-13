@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# =============================================================================
+# deepseek-balance — check DeepSeek account balance before spending tokens
+# =============================================================================
+# Usage:
+#   bin/deepseek-balance            human line
+#   bin/deepseek-balance --json     machine-readable JSON
+#   bin/deepseek-balance --self-test
+#
+# Exit codes:
+#   0  balance available (is_available=true)
+#   2  no balance left (is_available=false)
+#   3  unknown: no API key, network error, or unexpected response
+#
+# Key resolution order:
+#   1. $DEEPSEEK_API_KEY
+#   2. .env at the factory repo root
+#   3. `opencode auth export` (DeepSeek integration, never printed)
+#
+# The key is passed to python via the environment, never argv. Never echoed.
+# =============================================================================
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FACTORY_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+MODE="human"
+case "${1:-}" in
+  --json) MODE="json" ;;
+  --self-test) MODE="self-test" ;;
+  -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+  "") ;;
+  *) echo "unknown arg: $1" >&2; exit 3 ;;
+esac
+
+load_key() {
+  if [[ -n "${DEEPSEEK_API_KEY:-}" ]]; then
+    printf '%s' "$DEEPSEEK_API_KEY"
+    return 0
+  fi
+
+  if [[ -f "${PWD}/.env" ]]; then
+    local key
+    key="$(grep -E '^DEEPSEEK_API_KEY=' "${PWD}/.env" | tail -1 | cut -d= -f2- | tr -d '"'"'"'' || true)"
+    if [[ -n "$key" ]]; then
+      printf '%s' "$key"
+      return 0
+    fi
+  fi
+
+  if [[ -f "${FACTORY_ROOT}/.env" ]]; then
+    local key
+    key="$(grep -E '^DEEPSEEK_API_KEY=' "${FACTORY_ROOT}/.env" | tail -1 | cut -d= -f2- | tr -d '"'"'"'' || true)"
+    if [[ -n "$key" ]]; then
+      printf '%s' "$key"
+      return 0
+    fi
+  fi
+
+  if command -v opencode >/dev/null 2>&1; then
+    local key
+    key="$(opencode auth export 2>/dev/null | python3 -c '
+import json, sys
+try:
+    rows = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+for row in rows if isinstance(rows, list) else []:
+    if row.get("integrationID") == "deepseek":
+        print((row.get("value") or {}).get("key", ""))
+        break
+' 2>/dev/null || true)"
+    if [[ -n "$key" ]]; then
+      printf '%s' "$key"
+      return 0
+    fi
+  fi
+
+  return 1
+}
+
+run_check() {
+  local key="$1"
+  DEEPSEEK_API_KEY="$key" python3 - "$MODE" <<'PY'
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+mode = sys.argv[1]
+key = os.environ["DEEPSEEK_API_KEY"]
+
+req = urllib.request.Request(
+    "https://api.deepseek.com/user/balance",
+    headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
+)
+try:
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data = json.load(resp)
+except Exception as exc:
+    out = {"available": None, "error": f"{type(exc).__name__}: {exc}"}
+    print(json.dumps(out) if mode == "json" else "BALANCE unknown (network/API error)")
+    sys.exit(3)
+
+available = bool(data.get("is_available"))
+infos = data.get("balance_infos") or []
+out = {
+    "available": available,
+    "balances": [
+        {
+            "currency": i.get("currency"),
+            "total": i.get("total_balance"),
+            "granted": i.get("granted_balance"),
+            "topped_up": i.get("topped_up_balance"),
+        }
+        for i in infos
+    ],
+}
+
+if mode == "json":
+    print(json.dumps(out))
+else:
+    if out["balances"]:
+        parts = ", ".join(
+            f"{b['currency']} total={b['total']} granted={b['granted']} topped_up={b['topped_up']}"
+            for b in out["balances"]
+        )
+    else:
+        parts = "no balance_infos"
+    print(f"BALANCE available={'true' if available else 'false'} {parts}")
+
+sys.exit(0 if available else 2)
+PY
+}
+
+self_test() {
+  local sample='{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"1.00","granted_balance":"0.00","topped_up_balance":"1.00"}]}'
+  local empty='{"is_available":false,"balance_infos":[]}'
+  for fixture in "$sample" "$empty"; do
+    printf '%s' "$fixture" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert isinstance(d.get("is_available"), bool)
+print("parse ok:", d["is_available"])
+'
+  done
+  echo "self-test ok"
+}
+
+if [[ "$MODE" == "self-test" ]]; then
+  self_test
+  exit 0
+fi
+
+KEY="$(load_key || true)"
+if [[ -z "$KEY" ]]; then
+  if [[ "$MODE" == "json" ]]; then
+    echo '{"available":null,"error":"no DeepSeek API key (env, .env, or opencode auth)"}'
+  else
+    echo "BALANCE unknown (no DeepSeek API key: set DEEPSEEK_API_KEY, .env, or opencode auth)"
+  fi
+  exit 3
+fi
+
+run_check "$KEY"

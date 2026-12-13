@@ -148,10 +148,36 @@ Fecha: <ISO-8601>
 ## 6. Integración con el workflow del PM
 
 1. **DoR** valida la entrada de la story.
-2. Desarrollo + tests (QA implementa unit/integration/e2e).
-3. **Code review gate** (`cavecrew-reviewer`) → sin 🔴.
-4. **DoD** verificado por QA → check-list completo.
-5. **Security gate** pre-release.
-6. Solo entonces el PM mueve el ticket a `done`.
+2. **Artefactos de diseño** aprobados por PM + PO (ver §7) antes de implementar.
+3. Desarrollo + tests (QA implementa unit/integration/e2e).
+4. **Code review gate** (`cavecrew-reviewer`) → sin 🔴.
+5. **DoD** verificado por QA → check-list completo.
+6. **Security gate** pre-release.
+7. Solo entonces el PM mueve el ticket a `done`.
 
 > El PM no marca `done` ni presenta resultados al usuario si algún gate está en rojo.
+
+---
+
+## 7. Gate de artefactos de diseño
+
+**Regla:** ningún trabajo de UI, ERD o contrato de módulo empieza sin un artefacto `approved` por PM **y** PO.
+
+| Paso | Owner | Evidencia |
+|------|-------|-----------|
+| 1. Input inicial (Figma/URL/CSS/imagen/descripción) | PM o usuario | Campo "Input inicial" del artefacto |
+| 2. Producción del artefacto | Web Design / Architect | Archivos en `docs/design/<US-ID>/` + `templates/design-artifact.md` |
+| 3. Review | PM + PO | Veredicto por reviewer en el artefacto |
+| 4. Cambios | PM + PO | Feedback concreto (qué, dónde, por qué) |
+| 5. Aprobación | PM | Adjunto en Jira (`jira_attachments upload`) + attachment ID en el manual |
+| 6. Implementación | Frontend / Backend / Database | Delegada por PM tras aprobación |
+
+- Si falta el input inicial, el agente de diseño **pregunta** y propone skill/plugin; no inventa marca ni layout.
+- Un artefacto sin aprobación de PM y PO no se implementa.
+- Si Jira está offline, el artefacto y su manifiesto quedan en `docs/backlog/` para carga posterior.
+
+### Authority — user stories
+
+- **Solo PM y QA crean user stories.**
+- El PO redacta y refina historias cuando el PM delega el backlog; el PM aprueba y crea en Jira.
+- Cualquier otro agente devuelve `STORY_REQUEST` al PM (problema, evidencia, AC propuesto, prioridad). No crea issues.

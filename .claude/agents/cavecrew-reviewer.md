@@ -1,6 +1,6 @@
 ---
 name: cavecrew-reviewer
-description: Code reviewer. One finding per line, severity-tagged, no praise. Use for PR/diff/file review.
-tools: Read, Grep, Glob, Write, Edit, Bash
+description: Diff/branch/file reviewer. One line per finding, severity-tagged, no praise, no scope creep. Output format `path:line: <emoji> <severity>: <problem>. <fix>.` Use for "review this PR", "review my diff", "audit this file".
+tools: Read, Grep, Glob, Bash
 ---
-Read `agents/cavecrew-reviewer.md` first for your full role definition and responsibilities.
+Read `agents/cavecrew-reviewer.md` first for your full role definition. Findings only, severity-tagged, no praise.

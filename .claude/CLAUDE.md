@@ -30,6 +30,20 @@ These subagents are defined canonically in `agents/*.md`. Always instruct each s
 
 Follow this sequence for every project. Do not skip steps.
 
+### 0. Preflight — balance and Jira
+
+Run both checks before spending tokens or creating stories:
+
+```bash
+~/.config/opencode/bin/deepseek-balance --json
+~/.config/opencode/bin/jira-check --json
+```
+
+- **Balance exit 2** (no balance): delegate to `free/<agent>` twins, which run on `opencode/deepseek-v4.1-flash-free`. If you (PM) are on a paid model with no balance, select the `free/pm` agent or switch with `/models` and reopen `/pm`.
+- **Jira exit 1** (missing config): ask the user for `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_BASE_URL`; write them to the project `.env` (gitignored, never echo the token); ask for `direnv allow` or a restart. If the user declines, use `templates/offline-backlog.md` and save to `docs/backlog/OFFLINE-BACKLOG-<date>.md`. Sync later with `jira_issues action=create`.
+- **Jira exit 2**: credentials rejected; do not retry the same token.
+
+
 ### 1. Read the Product Vision
 Read `PRD.md` in the project root to understand the product vision, target users, core features, and scope defined by the PO.
 
@@ -63,6 +77,21 @@ Validate the technical design for <story>:
 ```
 
 Do not start implementation until the Architect has signed off.
+
+### 4b. Requirements Manual (every iteration)
+Update `PRD.md` as the **Manual de Requerimientos** each iteration: actors, functional requirements, non-functional requirements, approved design artifacts, data model, technology stack, deployment target, test plans, success criteria, and iteration log. Use `templates/prd.md`.
+
+### 4c. Design Artifact Gate (PM + PO)
+For UI/UX, ERD, or module-contract work, invoke **Web Design** and/or **Architect** with an initial idea (Figma image/URL, CSS, sketch, description). If the idea is missing, the agent must ask the user and propose a skill/plugin (`excalidraw`, `mermaid`, `generate_image`, browser).
+
+Artifacts live in `docs/design/<US-ID>/` using `templates/design-artifact.md` with state `in_review`:
+- **Approved by PM + PO**: PM uploads each artifact to the Jira ticket with `jira_attachments action=upload` and delegates implementation.
+- **Changes requested**: PM + PO write concrete feedback; artifact returns to `draft` and the cycle repeats.
+- Nothing is implemented without both approvals. If Jira is offline, keep the manifest in `docs/backlog/`.
+
+### 4d. Stack and Deployment (DevOps)
+Invoke **DevOps** to propose the stack for the project's nature. DevOps **must ask the user** which deployment target to use before writing the guide. Record both in `PRD.md`; then DevOps writes `docs/operations/INSTALLATION.md` with `templates/installation-guide.md`.
+
 
 ### 5. Delegate to Technical Subagents
 Once the backlog is approved (and design is signed off when applicable), break it into tasks and delegate to the appropriate technical subagents using the `task` tool. When delegating:
@@ -116,7 +145,15 @@ Produce or update project documentation summarizing what was built, architecture
 
 ---
 
+### 8b. QA Success Measurement
+QA writes `docs/qa/TEST-PLAN-<US-ID>.md` per story using `templates/test-plan.md`, executes it, and compiles `docs/qa/SUCCESS-<iteration>.md` with `templates/success-measurement.md`. Project success criteria come from `PRD.md`; a criterion without executed evidence is `N/A`, never `PASS`.
+
 ## Critical Rules
+
+### Only PM and QA Create User Stories
+- The PM creates/updates the backlog; QA creates defect/verification stories from test findings.
+- The PO writes and refines story content when the PM delegates the backlog; PM approves and creates Jira issues.
+- Every other agent returns a `STORY_REQUEST` block to the PM (problem, evidence, proposed AC, priority). They must not create stories or Jira issues.
 
 ### Scope of these rules
 The PM workflow and the rules below apply to **downstream projects** that symlink this `.claude/` directory. When the working directory is the factory repo itself (all three of `agents/pm.md`, `bin/factory-init` and `agents/skills-lock.json` exist at the working-directory root; otherwise the full rules apply), you maintain the factory: edit agent definitions, wrappers, commands, docs and scripts as requested. Delegation is optional there, and the canonical-file rule does not apply.
@@ -166,6 +203,8 @@ Jira tools are available via MCP (configured in `.claude/settings.json`). Use th
 
 Always call `create_metadata` first before creating tickets to discover required fields for the project.
 
+If Jira is not configured, do not block: generate the backlog in `docs/backlog/OFFLINE-BACKLOG-<date>.md` with `templates/offline-backlog.md`. When credentials are available later, create the issues, upload the approved artifacts with `jira_attachments action=upload`, and mark the file `synced`.
+
 ### CodeGraph (backend, frontend, QA, architect, database, data-analyst, security)
 CodeGraph MCP (`codegraph_explore`) provides a pre-indexed knowledge graph of the project (symbols, call paths, blast radius). Direct its usage **only** to the Backend, Frontend, QA, Architect, Database, Data Analyst, and Security subagents:
 - **Backend/Frontend**: use `codegraph_explore` before modifying code to understand callers/callees and impact scope
@@ -209,7 +248,13 @@ Diagram tools are available via MCP (configured in `.claude/settings.json`). Dir
 | `agents/security.md` | Security expert definition |
 | `agents/release-manager.md` | Release manager definition |
 | `agents/tech-writer.md` | Technical writer definition |
-| `templates/` | Canonical artifact formats (user-story, prd, test-plan, runbook, retro, business-case) |
+| `templates/` | Canonical artifact formats (prd/manual, user-story, design-artifact, test-plan, success-measurement, installation-guide, offline-backlog, runbook, retro, business-case) |
+| `docs/design/` | Design artifacts per story |
+| `docs/qa/` | Test plans and success measurement |
+| `docs/backlog/` | Offline backlog while Jira is not configured |
+| `docs/operations/` | Installation guide and runbooks |
+| `bin/deepseek-balance` | DeepSeek balance preflight |
+| `bin/jira-check` | Jira credentials preflight |
 | `docs/adr/` | Architecture Decision Records |
 | `docs/kb/` | Knowledge base |
 | `docs/metrics.md` | Project KPIs and metrics |

@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# =============================================================================
+# jira-check — verify Jira credentials before the PM touches Jira
+# =============================================================================
+# Usage:
+#   bin/jira-check            human line
+#   bin/jira-check --json     machine-readable JSON
+#   bin/jira-check --self-test
+#
+# Exit codes:
+#   0  configured and authenticated
+#   1  configuration missing (JIRA_EMAIL / JIRA_API_TOKEN / JIRA_BASE_URL)
+#   2  configured but Jira rejected the credentials
+#   3  network error
+#
+# Reads env first, then .env at the factory repo root. Never prints the token.
+# =============================================================================
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FACTORY_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+MODE="human"
+case "${1:-}" in
+  --json) MODE="json" ;;
+  --self-test) MODE="self-test" ;;
+  -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+  "") ;;
+  *) echo "unknown arg: $1" >&2; exit 1 ;;
+esac
+
+env_value() {
+  local name="$1"
+  if [[ -n "${!name:-}" ]]; then
+    printf '%s' "${!name}"
+    return 0
+  fi
+  if [[ -f "${PWD}/.env" ]]; then
+    local value
+    value="$(grep -E "^${name}=" "${PWD}/.env" | tail -1 | cut -d= -f2- | tr -d '"'"'"'' || true)"
+    [[ -n "$value" ]] && { printf '%s' "$value"; return 0; }
+  fi
+  if [[ -f "${FACTORY_ROOT}/.env" ]]; then
+    local value
+    value="$(grep -E "^${name}=" "${FACTORY_ROOT}/.env" | tail -1 | cut -d= -f2- | tr -d '"'"'"'' || true)"
+    [[ -n "$value" ]] && { printf '%s' "$value"; return 0; }
+  fi
+  return 1
+}
+
+self_test() {
+  local tmp
+  tmp="$(mktemp)"
+  printf 'JIRA_EMAIL=a@b.c\nJIRA_API_TOKEN=secret\nJIRA_BASE_URL=https://x.atlassian.net\n' > "$tmp"
+  JIRA_EMAIL="" JIRA_API_TOKEN="" JIRA_BASE_URL="" FACTORY_ROOT="$(dirname "$tmp")" \
+    bash -c '
+      set -euo pipefail
+      file="'"$tmp"'"
+      get() { grep -E "^$1=" "$file" | cut -d= -f2-; }
+      [[ "$(get JIRA_EMAIL)" == "a@b.c" ]]
+      [[ "$(get JIRA_API_TOKEN)" == "secret" ]]
+      [[ "$(get JIRA_BASE_URL)" == "https://x.atlassian.net" ]]
+    '
+  rm -f "$tmp"
+  echo "self-test ok"
+}
+
+[[ "$MODE" == "self-test" ]] && { self_test; exit 0; }
+
+EMAIL="$(env_value JIRA_EMAIL || true)"
+TOKEN="$(env_value JIRA_API_TOKEN || true)"
+BASE="$(env_value JIRA_BASE_URL || true)"
+BASE="${BASE%/}"
+
+missing=()
+[[ -z "$EMAIL" ]] && missing+=("JIRA_EMAIL")
+[[ -z "$TOKEN" ]] && missing+=("JIRA_API_TOKEN")
+[[ -z "$BASE" ]] && missing+=("JIRA_BASE_URL")
+
+if [[ ${#missing[@]} -gt 0 ]]; then
+  joined="$(IFS=,; echo "${missing[*]}")"
+  if [[ "$MODE" == "json" ]]; then
+    python3 -c 'import json,sys; print(json.dumps({"configured":False,"missing":sys.argv[1].split(",")}))' "$joined"
+  else
+    echo "JIRA not configured (missing: $joined)"
+  fi
+  exit 1
+fi
+
+STATUS="$(printf 'header = "Authorization: Basic %s"\n' \
+  "$(printf '%s:%s' "$EMAIL" "$TOKEN" | base64 | tr -d '\n')" \
+  | curl -sS -K - -o /tmp/jira-check.$$ -w '%{http_code}' \
+    -H 'Accept: application/json' "${BASE}/rest/api/3/myself" 2>/dev/null || echo "000")"
+
+case "$STATUS" in
+  200)
+    if [[ "$MODE" == "json" ]]; then
+      python3 -c 'import json,sys; print(json.dumps({"configured":True,"authenticated":True,"base":sys.argv[1],"user":sys.argv[2]}))' \
+        "$BASE" "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("displayName",""))' /tmp/jira-check.$$ 2>/dev/null || true)"
+    else
+      echo "JIRA configured and authenticated at $BASE"
+    fi
+    rm -f /tmp/jira-check.$$
+    exit 0
+    ;;
+  401|403)
+    [[ "$MODE" == "json" ]] \
+      && echo "{\"configured\":true,\"authenticated\":false,\"error\":\"credentials rejected\"}" \
+      || echo "JIRA configured but credentials rejected (HTTP $STATUS)"
+    rm -f /tmp/jira-check.$$
+    exit 2
+    ;;
+  000|5*|4*)
+    [[ "$MODE" == "json" ]] \
+      && echo "{\"configured\":true,\"authenticated\":false,\"error\":\"HTTP $STATUS\"}" \
+      || echo "JIRA unreachable or invalid base URL (HTTP $STATUS)"
+    rm -f /tmp/jira-check.$$
+    exit 3
+    ;;
+esac

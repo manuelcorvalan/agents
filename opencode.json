@@ -83,7 +83,8 @@
         "context7_*": "deny",
         "repomix_*": "allow",
         "mermaid_*": "allow",
-        "excalidraw_*": "allow"
+        "excalidraw_*": "allow",
+        "jira_*": "allow"
       }
     },
     "po": {
@@ -92,7 +93,8 @@
         "context7_*": "deny",
         "repomix_*": "deny",
         "mermaid_*": "allow",
-        "excalidraw_*": "allow"
+        "excalidraw_*": "allow",
+        "jira_*": "deny"
       }
     },
     "business": {
@@ -101,7 +103,8 @@
         "context7_*": "deny",
         "repomix_*": "deny",
         "mermaid_*": "deny",
-        "excalidraw_*": "deny"
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
       }
     },
     "backend": {
@@ -111,7 +114,8 @@
         "context7_*": "allow",
         "repomix_*": "deny",
         "mermaid_*": "deny",
-        "excalidraw_*": "deny"
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
       }
     },
     "frontend": {
@@ -121,7 +125,8 @@
         "context7_*": "allow",
         "repomix_*": "deny",
         "mermaid_*": "deny",
-        "excalidraw_*": "deny"
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
       }
     },
     "database": {
@@ -131,7 +136,8 @@
         "context7_*": "allow",
         "repomix_*": "deny",
         "mermaid_*": "deny",
-        "excalidraw_*": "deny"
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
       }
     },
     "data-analyst": {
@@ -141,7 +147,8 @@
         "context7_*": "deny",
         "repomix_*": "deny",
         "mermaid_*": "deny",
-        "excalidraw_*": "deny"
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
       }
     },
     "qa": {
@@ -151,7 +158,8 @@
         "context7_*": "allow",
         "repomix_*": "deny",
         "mermaid_*": "deny",
-        "excalidraw_*": "deny"
+        "excalidraw_*": "deny",
+        "jira_*": "allow"
       }
     },
     "web-design": {
@@ -160,7 +168,8 @@
         "context7_*": "deny",
         "repomix_*": "deny",
         "mermaid_*": "allow",
-        "excalidraw_*": "allow"
+        "excalidraw_*": "allow",
+        "jira_*": "deny"
       }
     },
     "devops": {
@@ -169,7 +178,8 @@
         "context7_*": "allow",
         "repomix_*": "deny",
         "mermaid_*": "deny",
-        "excalidraw_*": "deny"
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
       }
     },
     "architect": {
@@ -179,7 +189,8 @@
         "context7_*": "allow",
         "repomix_*": "allow",
         "mermaid_*": "allow",
-        "excalidraw_*": "allow"
+        "excalidraw_*": "allow",
+        "jira_*": "deny"
       }
     },
     "security": {
@@ -189,7 +200,8 @@
         "context7_*": "allow",
         "repomix_*": "deny",
         "mermaid_*": "deny",
-        "excalidraw_*": "deny"
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
       }
     },
     "tech-writer": {
@@ -198,7 +210,8 @@
         "context7_*": "deny",
         "repomix_*": "allow",
         "mermaid_*": "allow",
-        "excalidraw_*": "deny"
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
       }
     },
     "release-manager": {
@@ -207,7 +220,8 @@
         "context7_*": "deny",
         "repomix_*": "deny",
         "mermaid_*": "deny",
-        "excalidraw_*": "deny"
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
       }
     },
     "reporting": {
@@ -218,6 +232,193 @@
         "repomix_*": "deny",
         "mermaid_*": "deny",
         "excalidraw_*": "deny"
+      }
+    },
+    "free/pm": {
+      "permission": {
+        "codegraph_*": "deny",
+        "context7_*": "deny",
+        "repomix_*": "allow",
+        "mermaid_*": "allow",
+        "excalidraw_*": "allow",
+        "jira_*": "allow"
+      }
+    },
+    "free/po": {
+      "permission": {
+        "codegraph_*": "deny",
+        "context7_*": "deny",
+        "repomix_*": "deny",
+        "mermaid_*": "allow",
+        "excalidraw_*": "allow",
+        "jira_*": "deny"
+      }
+    },
+    "free/business": {
+      "permission": {
+        "codegraph_*": "deny",
+        "context7_*": "deny",
+        "repomix_*": "deny",
+        "mermaid_*": "deny",
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
+      }
+    },
+    "free/backend": {
+      "permission": {
+        "codegraph_*": "allow",
+        "graphify_*": "allow",
+        "context7_*": "allow",
+        "repomix_*": "deny",
+        "mermaid_*": "deny",
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
+      }
+    },
+    "free/frontend": {
+      "permission": {
+        "codegraph_*": "allow",
+        "graphify_*": "allow",
+        "context7_*": "allow",
+        "repomix_*": "deny",
+        "mermaid_*": "deny",
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
+      }
+    },
+    "free/database": {
+      "permission": {
+        "codegraph_*": "allow",
+        "graphify_*": "allow",
+        "context7_*": "allow",
+        "repomix_*": "deny",
+        "mermaid_*": "deny",
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
+      }
+    },
+    "free/data-analyst": {
+      "permission": {
+        "codegraph_*": "allow",
+        "graphify_*": "allow",
+        "context7_*": "deny",
+        "repomix_*": "deny",
+        "mermaid_*": "deny",
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
+      }
+    },
+    "free/qa": {
+      "permission": {
+        "codegraph_*": "allow",
+        "graphify_*": "allow",
+        "context7_*": "allow",
+        "repomix_*": "deny",
+        "mermaid_*": "deny",
+        "excalidraw_*": "deny",
+        "jira_*": "allow"
+      }
+    },
+    "free/web-design": {
+      "permission": {
+        "codegraph_*": "deny",
+        "context7_*": "deny",
+        "repomix_*": "deny",
+        "mermaid_*": "allow",
+        "excalidraw_*": "allow",
+        "jira_*": "deny"
+      }
+    },
+    "free/devops": {
+      "permission": {
+        "codegraph_*": "deny",
+        "context7_*": "allow",
+        "repomix_*": "deny",
+        "mermaid_*": "deny",
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
+      }
+    },
+    "free/architect": {
+      "permission": {
+        "codegraph_*": "allow",
+        "graphify_*": "allow",
+        "context7_*": "allow",
+        "repomix_*": "allow",
+        "mermaid_*": "allow",
+        "excalidraw_*": "allow",
+        "jira_*": "deny"
+      }
+    },
+    "free/security": {
+      "permission": {
+        "codegraph_*": "allow",
+        "graphify_*": "allow",
+        "context7_*": "allow",
+        "repomix_*": "deny",
+        "mermaid_*": "deny",
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
+      }
+    },
+    "free/tech-writer": {
+      "permission": {
+        "codegraph_*": "deny",
+        "context7_*": "deny",
+        "repomix_*": "allow",
+        "mermaid_*": "allow",
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
+      }
+    },
+    "free/release-manager": {
+      "permission": {
+        "codegraph_*": "deny",
+        "context7_*": "deny",
+        "repomix_*": "deny",
+        "mermaid_*": "deny",
+        "excalidraw_*": "deny",
+        "jira_*": "deny"
+      }
+    },
+    "free/reporting": {
+      "permission": {
+        "codegraph_*": "deny",
+        "jira_*": "allow",
+        "context7_*": "deny",
+        "repomix_*": "deny",
+        "mermaid_*": "deny",
+        "excalidraw_*": "deny"
+      }
+    },
+    "cavecrew-builder": {
+      "permission": {
+        "jira_*": "deny"
+      }
+    },
+    "cavecrew-investigator": {
+      "permission": {
+        "jira_*": "deny"
+      }
+    },
+    "cavecrew-reviewer": {
+      "permission": {
+        "jira_*": "deny"
+      }
+    },
+    "free/cavecrew-builder": {
+      "permission": {
+        "jira_*": "deny"
+      }
+    },
+    "free/cavecrew-investigator": {
+      "permission": {
+        "jira_*": "deny"
+      }
+    },
+    "free/cavecrew-reviewer": {
+      "permission": {
+        "jira_*": "deny"
       }
     }
   }
