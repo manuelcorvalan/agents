@@ -53,3 +53,4 @@ If the decision is local, cheap to reverse, and confined to one module — skip 
 | [0003](0003-mcp-additions-playwright-and-db.md) | MCP additions — Playwright (e2e/web-design) and a database MCP | proposed |
 | [0004](0004-no-build-step.md) | No build step — N/A | accepted |
 | [0005](0005-auto-bootstrap-factory-in-projects.md) | Auto-bootstrap the factory when a project includes it | proposed |
+| [0006](0006-github-projects-instead-of-jira.md) | Replace Jira with GitHub Projects via `gh` CLI | accepted |

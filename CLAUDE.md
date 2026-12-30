@@ -17,7 +17,7 @@ bin/factory-init --check <project>   # read-only: tools vs tools.lock.json, .ope
 bin/factory-init --sync <project>    # copy agents/commands/skills/plugins into <project>/.opencode/ + manifest; never overwrites .env or user-edited files
 node --test "bin/*.test.mjs" "claude/hooks/*.test.mjs"   # unit tests (no package.json; Node 22 needs the globs, not dirs)
 bin/factory-init.legacy.sh <project> --dry-run   # old bash bootstrap (global ~/.config/opencode symlinks); kept until BOOT-020/021
-bin/sprint-report               # cron entry point: checks Jira env and prints the prompt for the Reporting agent
+bin/sprint-report               # cron entry point: checks GitHub project env and prints the prompt for the Reporting agent
 ```
 
 `bin/factory-init` (sh) and `bin/factory-init.cmd` are one-line launchers for `bin/factory-init.mjs`. The auto-bootstrap design (git submodule `.factory`, Claude Code plugin in `.claude-plugin/` + `claude/`, `--sync`/`--check`/`--hook`) is ADR-0005; implementation stories are BOOT-000..023 on branch `feature/auto-bootstrap`.
@@ -36,7 +36,7 @@ The canonical definition of each role is `agents/<role>.md`. Each platform has i
 | PM orchestration | `agents/pm.md` | `.claude/CLAUDE.md` (team table + 13-step workflow) |
 | Slash commands | `commands/*.md` | `.claude/commands/*.md` |
 | MCP servers | `opencode.json` `mcp` block | `.claude/settings.json` `mcpServers` |
-| Per-agent tool access | `opencode.json` `agent.<role>.permission` (`codegraph_*`, `graphify_*`, `context7_*`, `repomix_*`, `mermaid_*`, `excalidraw_*`, `jira_*`) | `tools:` list in the wrapper frontmatter |
+| Per-agent tool access | `opencode.json` `agent.<role>.permission` (`codegraph_*`, `graphify_*`, `context7_*`, `repomix_*`, `mermaid_*`, `excalidraw_*`); GitHub Projects goes through the `gh` CLI in Bash, not an MCP tool | `tools:` list in the wrapper frontmatter |
 
 Adding or renaming an agent means touching all of these: `agents/<name>.md`, optionally `commands/` and `.claude/commands/`, `agents/pm.md`, a `.claude/agents/<name>.md` wrapper, and the team table plus workflow in `.claude/CLAUDE.md`. Also update the agent tables in `README.md`.
 

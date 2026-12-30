@@ -54,13 +54,12 @@
 | 1 | PM | <approved / changes_requested> | <...> | <ISO> |
 | 1 | PO | <approved / changes_requested> | <...> | <ISO> |
 
-## Jira
+## GitHub Project
 
-- **Issue**: <PROJ-###>
-- **Attachment ID**: <id o `offline`>
-- **Comment**: <link al review / feedback>
+- **Issue**: <URL del issue / #<n> / `offline`>
+- **Comment**: <link al review / feedback en el issue>
 
 <!--
   Regla: si PM y PO no aprueban, el artefacto vuelve a draft con feedback.
-  Si aprueban, PM adjunta a Jira y delega implementación a Frontend/Backend.
+  Si aprueban, PM vincula el artefacto al issue del proyecto de GitHub (por URL en el body o comentario) y delega implementación a Frontend/Backend.
 -->

@@ -57,10 +57,10 @@
 ## 7. Artefactos de diseño aprobados
 
 <!-- Solo artefactos con estado APPROVED por PM + PO. Rutas reales.
-     PM los adjunta al ticket de Jira con jira_attachments action=upload. -->
-| Story | Artefacto | Archivo | Estado | Jira attachment |
-|-------|-----------|---------|--------|-----------------|
-| US-### | <wireframe / mockup / ERD> | `docs/design/<US>/<archivo>` | <approved> | <id / offline> |
+     PM los vincula al issue del proyecto de GitHub. -->
+| Story | Artefacto | Archivo | Estado | GitHub item/issue |
+|-------|-----------|---------|--------|-------------------|
+| US-### | <wireframe / mockup / ERD> | `docs/design/<US>/<archivo>` | <approved> | <URL / #<n> / offline> |
 
 ## 8. Modelo de datos
 

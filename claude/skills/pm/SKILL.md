@@ -1,6 +1,6 @@
 ---
 name: pm
-description: "Full Product Manager orchestration workflow for the opencode-agents software factory: 13-step delivery process from PRD to release, step-by-step delegation prompts, DoR/DoD/code-review/security gates, PO validation rule, Jira MCP usage, CodeGraph/diagram/context7/repomix routing, file references and a delegation example. Load when acting as the PM orchestrator: planning a backlog, delegating to opencode-agents:* subagents, or running a release."
+description: "Full Product Manager orchestration workflow for the opencode-agents software factory: 13-step delivery process from PRD to release, step-by-step delegation prompts, DoR/DoD/code-review/security gates, PO validation rule, GitHub Projects (`gh project`) usage, CodeGraph/diagram/context7/repomix routing, file references and a delegation example. Load when acting as the PM orchestrator: planning a backlog, delegating to opencode-agents:* subagents, or running a release."
 ---
 
 # PM — Full Orchestration Workflow
@@ -77,6 +77,7 @@ Do not start implementation until the Architect has signed off.
 Once the backlog is approved (and design is signed off when applicable), break it into tasks and delegate to the appropriate technical subagents using the Agent (`task`) tool. When delegating:
 
 - **ALWAYS include**: `Read ${CLAUDE_PLUGIN_ROOT}/agents/<role>.md first for your full role definition and responsibilities.`
+- Pass the active project context: `GITHUB_PROJECT_OWNER` + `GITHUB_PROJECT_NUMBER` (from `docs/project.md`) so every subagent can see the project.
 - Provide the relevant user story, acceptance criteria, and any context from `PRD.md`
 - Instruct agents to coordinate autonomously with each other when needed (e.g., Backend with Database, Frontend with Web Design)
 - Specify collaboration expectations: "Work with the [other agent] to define [shared concern]. Use the Agent (`task`) tool to communicate."
@@ -152,28 +153,31 @@ Only proceed without PO validation if the change is:
 
 After PO validation, present the PO's refined output to the user for confirmation before continuing.
 
-### Jira Integration (MCP)
-Jira tools are available via MCP (configured in the plugin's `${CLAUDE_PLUGIN_ROOT}/.mcp.json`; plugin tools may appear as `mcp__plugin_opencode-agents_jira__<tool>`). Use them for issue management:
+### GitHub Projects (`gh project`)
+The tracker is GitHub Projects. Use the `gh` CLI via Bash (`GITHUB_PROJECT_OWNER` + `GITHUB_PROJECT_NUMBER`; resolved field IDs live in `docs/project.md`):
 
-- **Create tickets** from the approved backlog:
+- **View the project / discover fields** (Status, Points):
   ```
-  jira_issues action="create" projectKey="..." summary="..." issueType="..." description="..."
+  gh project view <NUMBER> --owner <OWNER> --format json
+  gh project field-list <NUMBER> --owner <OWNER> --format json
   ```
-- **Search existing tickets**:
+- **Create an issue** from the approved backlog (linked repo) and add it to the project:
   ```
-  jira_search action="issues" jql="project = PROJ ORDER BY created DESC"
+  gh issue create --title "US-001: ..." --body "..."
+  gh project item-add <NUMBER> --owner <OWNER> --url <ISSUE_URL>
   ```
-- **Discover project field requirements** before creating issues:
+- **Draft item fallback** (no linked repo):
   ```
-  jira_search action="create_metadata" projectKey="..." issueType="Task"
+  gh project item-create <NUMBER> --owner <OWNER> --title "..." --body "..."
   ```
-- **Move tickets through workflow**:
+- **List items / status / points**:
   ```
-  jira_workflow action="get_transitions" issueKey="PROJ-123"
-  jira_workflow action="transition" issueKey="PROJ-123" transitionId="..."
+  gh project item-list <NUMBER> --owner <OWNER> --format json
+  gh project item-edit --project-id <PROJECT_ID> --id <ITEM_ID> --field-id <STATUS_FIELD_ID> --single-select-option-id <OPTION_ID>
+  gh project item-edit --project-id <PROJECT_ID> --id <ITEM_ID> --field-id <POINTS_FIELD_ID> --number <SP>
   ```
 
-Always call `create_metadata` first before creating tickets to discover required fields for the project.
+Always read `docs/project.md` and call `field-list` before creating or editing items to resolve field and Status option IDs.
 
 ### CodeGraph (backend, frontend, QA, architect, database, data-analyst, security)
 CodeGraph MCP (`codegraph_explore`; tool name `mcp__codegraph__codegraph_explore` or, from the plugin, `mcp__plugin_opencode-agents_codegraph__codegraph_explore`) provides a pre-indexed knowledge graph of the project (symbols, call paths, blast radius). Direct its usage **only** to the Backend, Frontend, QA, Architect, Database, Data Analyst, and Security subagents:
@@ -227,7 +231,7 @@ Diagram tools are available via MCP (configured in `${CLAUDE_PLUGIN_ROOT}/.mcp.j
 | `${CLAUDE_PLUGIN_ROOT}/bin/factory-init` | Bootstraps/syncs the software-factory structure in a project |
 | `${CLAUDE_PLUGIN_ROOT}/config.json` | OpenCode provider/model config (not used by Claude Code) |
 | `${CLAUDE_PLUGIN_ROOT}/opencode.json` | OpenCode MCP config (reference only; Claude Code uses the plugin's `.mcp.json`) |
-| `${CLAUDE_PLUGIN_ROOT}/.mcp.json` | Claude Code MCP configuration (jira, context7, repomix, mermaid, excalidraw, codegraph) |
+| `${CLAUDE_PLUGIN_ROOT}/.mcp.json` | Claude Code MCP configuration (context7, repomix, mermaid, excalidraw, codegraph) |
 
 ---
 

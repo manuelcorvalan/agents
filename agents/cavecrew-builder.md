@@ -50,4 +50,5 @@ Security or destructive paths → write normal English warning, then resume cave
 ## Factory rules
 
 - **Model balance**: the PM checks `deepseek-balance` before delegating. If you are on a paid model with no balance, return `NEED_FREE_TWIN` in your receipt so the PM re-delegates to `free/cavecrew-builder`.
-- **User stories**: only PM and QA create them. If you detect a missing story, bug, or scope gap, return `STORY_REQUEST` to the PM. Do not create stories or Jira issues.
+- **User stories**: only PM and QA create them. If you detect a missing story, bug, or scope gap, return `STORY_REQUEST` to the PM. Do not create stories or project items.
+- **Project context**: read `docs/project.md` (owner + number) or use `GITHUB_PROJECT_OWNER`/`GITHUB_PROJECT_NUMBER` env vars before any `gh project` call.

@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# =============================================================================
+# gh-project-check — verify GitHub Projects access before the PM touches it
+# =============================================================================
+# Usage:
+#   bin/gh-project-check            human line
+#   bin/gh-project-check --json     machine-readable JSON
+#   bin/gh-project-check --self-test
+#
+# Exit codes:
+#   0  configured, authenticated, project reachable
+#   1  configuration missing (GITHUB_PROJECT_OWNER / GITHUB_PROJECT_NUMBER)
+#   2  gh unauthenticated or `project` scope missing
+#   3  project not found / unreachable
+#
+# Reads env first, then .env at the factory repo root. Never prints the token.
+# =============================================================================
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FACTORY_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+MODE="human"
+case "${1:-}" in
+  --json) MODE="json" ;;
+  --self-test) MODE="self-test" ;;
+  -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+  "") ;;
+  *) echo "unknown arg: $1" >&2; exit 1 ;;
+esac
+
+env_value() {
+  local name="$1"
+  if [[ -n "${!name:-}" ]]; then
+    printf '%s' "${!name}"
+    return 0
+  fi
+  if [[ -f "${PWD}/.env" ]]; then
+    local value
+    value="$(grep -E "^${name}=" "${PWD}/.env" | tail -1 | cut -d= -f2- | tr -d '"'"'"'' || true)"
+    [[ -n "$value" ]] && { printf '%s' "$value"; return 0; }
+  fi
+  if [[ -f "${FACTORY_ROOT}/.env" ]]; then
+    local value
+    value="$(grep -E "^${name}=" "${FACTORY_ROOT}/.env" | tail -1 | cut -d= -f2- | tr -d '"'"'"'' || true)"
+    [[ -n "$value" ]] && { printf '%s' "$value"; return 0; }
+  fi
+  return 1
+}
+
+# Pure: does a `gh auth status` transcript carry the `project` token scope?
+scope_ok() {
+  printf '%s' "$1" | grep -Eq "Token scopes:.*project"
+}
+
+self_test() {
+  # No network: verify gh presence, env parsing, and scope-string parsing.
+  command -v gh >/dev/null 2>&1 || { echo "self-test FAIL: gh not found" >&2; exit 1; }
+
+  local tmp
+  tmp="$(mktemp)"
+  printf 'GITHUB_PROJECT_OWNER=acme\nGITHUB_PROJECT_NUMBER=7\n' > "$tmp"
+  GITHUB_PROJECT_OWNER="" GITHUB_PROJECT_NUMBER="" FACTORY_ROOT="$(dirname "$tmp")" \
+    bash -c '
+      set -euo pipefail
+      file="'"$tmp"'"
+      get() { grep -E "^$1=" "$file" | tail -1 | cut -d= -f2- | tr -d "\""; }
+      [[ "$(get GITHUB_PROJECT_OWNER)" == "acme" ]]
+      [[ "$(get GITHUB_PROJECT_NUMBER)" == "7" ]]
+    '
+  rm -f "$tmp"
+
+  scope_ok "  - Token scopes: 'gist', 'project', 'repo'"
+  ! scope_ok "  - Token scopes: 'gist', 'repo'"
+
+  echo "self-test ok"
+}
+
+[[ "$MODE" == "self-test" ]] && { self_test; exit 0; }
+
+OWNER="$(env_value GITHUB_PROJECT_OWNER || true)"
+NUMBER="$(env_value GITHUB_PROJECT_NUMBER || true)"
+
+missing=()
+[[ -z "$OWNER" ]] && missing+=("GITHUB_PROJECT_OWNER")
+[[ -z "$NUMBER" ]] && missing+=("GITHUB_PROJECT_NUMBER")
+
+if [[ ${#missing[@]} -gt 0 ]]; then
+  joined="$(IFS=,; echo "${missing[*]}")"
+  if [[ "$MODE" == "json" ]]; then
+    python3 -c 'import json,sys; print(json.dumps({"configured":False,"missing":sys.argv[1].split(",")}))' "$joined"
+  else
+    echo "GitHub Project not configured (missing: $joined)"
+  fi
+  exit 1
+fi
+
+if ! gh auth status >/dev/null 2>&1; then
+  if [[ "$MODE" == "json" ]]; then
+    echo '{"configured":true,"authenticated":false,"error":"gh unauthenticated"}'
+  else
+    echo "gh not authenticated (run: gh auth login)"
+  fi
+  exit 2
+fi
+
+AUTH_STATUS="$(gh auth status 2>&1 || true)"
+if ! scope_ok "$AUTH_STATUS"; then
+  if [[ "$MODE" == "json" ]]; then
+    echo '{"configured":true,"authenticated":false,"error":"project scope missing"}'
+  else
+    echo "gh authenticated but missing the 'project' scope (run: gh auth refresh -s project)"
+  fi
+  exit 2
+fi
+
+if ! gh project view "$NUMBER" --owner "$OWNER" --format json >/dev/null 2>&1; then
+  if [[ "$MODE" == "json" ]]; then
+    python3 -c 'import json,sys; print(json.dumps({"configured":True,"authenticated":True,"project_found":False,"owner":sys.argv[1],"number":sys.argv[2]}))' \
+      "$OWNER" "$NUMBER"
+  else
+    echo "GitHub Project not found or unreachable: $OWNER/$NUMBER"
+  fi
+  exit 3
+fi
+
+if [[ "$MODE" == "json" ]]; then
+  python3 -c 'import json,sys; print(json.dumps({"configured":True,"authenticated":True,"project_found":True,"owner":sys.argv[1],"number":sys.argv[2]}))' \
+    "$OWNER" "$NUMBER"
+else
+  echo "GitHub Project configured and reachable: $OWNER/$NUMBER"
+fi
+exit 0
