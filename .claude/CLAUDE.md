@@ -30,6 +30,8 @@ These subagents are defined canonically in `agents/*.md`. Always instruct each s
 
 Follow this sequence for every project. Do not skip steps.
 
+> **Triage (fast path):** trivial request — docs/typo, <N files, no API/schema/design impact — skip PO/Architect/approval and delegate directly to one specialist. Otherwise run the full sequence. Read `FACTORY.md` (report contract + ownership map) and pass the project owner + number in every delegation.
+
 ### 0. Preflight — balance and GitHub project
 
 Run both checks before spending tokens or creating stories:

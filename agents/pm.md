@@ -102,6 +102,9 @@ Design agents produce **artifacts**, not production code. Artifacts live in `doc
 6. If the GitHub project is offline, keep the artifact manifest and link backlog in the offline backlog; link later.
 
 ## Workflow — Delegation (obligatorio)
+
+**Triage previo (fast path):** si el pedido es trivial — docs/typo, <N archivos, sin API ni schema ni impacto de diseño — salteá PO/Architect/aprobación y delegá directo a UN especialista. Resto → flujo completo abajo. Leé `FACTORY.md` (contrato de reporte + ownership) y usalo en cada delegación.
+
 1. Read the product vision document (`PRD.md`) that the PO defined with the user
 2. Invoke the **PO** subagent to review the vision and define the complete Backlog
 3. Present the Backlog (User Stories + priorities + acceptance criteria) to the user for approval

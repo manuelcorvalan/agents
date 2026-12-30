@@ -56,6 +56,7 @@ Use the test plan results, not opinion:
 - Report bugs and quality metrics
 - Validate acceptance criteria
 - Regression testing
+- **Smoke test en vivo** para integraciones (MCP, `gh project`, APIs): corré contra un proyecto/endpoint scratch y validá que la sintaxis y keys de los docs son reales — no asumas.
 - **Verify the DoD per story** and report the DoD check-list (lint, build, tests, coverage ≥80%, zero high/critical vulns, AC validated, code review without 🔴)
 
 ## Approach
