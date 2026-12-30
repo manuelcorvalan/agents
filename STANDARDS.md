@@ -25,6 +25,8 @@ Una story/task está `done` **solo si** cumple TODOS los criterios. QA verifica 
 
 > Si un criterio no aplica (p. ej. UI sin e2e), QA lo declara explícitamente como `N/A` con justificación. Silencio ≠ N/A.
 
+> **Integraciones (MCP, `gh project`, APIs externas):** QA corre un smoke test en vivo contra un proyecto/endpoint scratch y valida que la sintaxis y las claves de los docs son reales — "discover, don't assume". Sin smoke, el criterio 6 (AC) queda `N/A` para integraciones.
+
 ### Check-list DoD (formato de reporte QA)
 
 ```

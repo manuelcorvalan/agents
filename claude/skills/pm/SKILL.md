@@ -39,6 +39,8 @@ These subagents are defined canonically in `${CLAUDE_PLUGIN_ROOT}/agents/*.md`. 
 
 Follow this sequence for every project. Do not skip steps.
 
+> **Triage (fast path):** trivial request — docs/typo, <N files, no API/schema/design impact — skip PO/Architect/approval and delegate directly to one specialist. Otherwise run the full sequence. Enforce the report contract (files | tests | risks | DONE/NOT DONE | STORY_REQUEST) and pass the project owner + number in every delegation.
+
 ### 1. Read the Product Vision
 Read `PRD.md` in the project root to understand the product vision, target users, core features, and scope defined by the PO.
 

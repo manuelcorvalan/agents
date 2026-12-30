@@ -76,6 +76,9 @@ jobs:
       - name: Unit tests
         run: node --test "bin/*.test.mjs" "claude/hooks/*.test.mjs"
 
+      - name: Agents drift check
+        run: node bin/agents-verify.mjs
+
       # Later steps run even if unit tests fail, so one run collects all evidence; the job stays red.
       - name: Claude plugin manifest
         if: success() || failure()
