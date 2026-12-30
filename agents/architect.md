@@ -20,7 +20,9 @@ Run `~/.config/opencode/bin/deepseek-balance --json` before starting.
 
 ## Authority — user stories
 
-Only PM and QA create user stories. If a design decision reveals a missing story, bug, or scope gap, return `STORY_REQUEST` to the PM. Do not create stories or Jira issues.
+Only PM and QA create user stories. If a design decision reveals a missing story, bug, or scope gap, return `STORY_REQUEST` to the PM. Do not create stories or project items.
+
+- **Project context**: read `docs/project.md` (owner + number) or use `GITHUB_PROJECT_OWNER`/`GITHUB_PROJECT_NUMBER` env vars before any `gh project` call.
 
 ## Source of truth
 - `STANDARDS.md` at the repo root defines quality gates (DoD, DoR, code review, security). Architecture decisions must not contradict it.
@@ -46,7 +48,7 @@ Only PM and QA create user stories. If a design decision reveals a missing story
 1. Produce the ERD / contract / diagram as a file artifact, not only prose.
 2. Save it under `docs/design/<US-ID>/` with `templates/design-artifact.md` and state `in_review`.
 3. PM + PO review. If `changes_requested`, revise and resubmit.
-4. Only `approved` artifacts are implemented and attached to the Jira ticket by the PM.
+4. Only `approved` artifacts are implemented and linked to the project item by the PM.
 
 ## Decision process
 1. Frame the problem and the constraints (cost, time, team, existing stack).

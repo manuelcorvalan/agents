@@ -26,10 +26,9 @@
 - En **Claude Code**: PM se ejecuta como el Claude principal (rol de PM) delegando a subagentes de dominio registrados vía wrappers `.claude/agents/*.md` con `task()` y `subagent_type`.
 - Flujo idéntico: leer `PRD.md` → delegar al PO el backlog → presentar a usuario → delegar a agentes técnicos → compilar resultados.
 
-### 4. MCP Jira (ambas plataformas)
-- OpenCode: vía `opencode.json`
-- Claude Code: vía `.claude/settings.json`
-- Ambos usan las mismas variables de entorno (`.env`).
+### 4. GitHub Projects (gh CLI) (ambas plataformas)
+- Transporte: CLI `gh` (`gh project`, `gh issue`) vía Bash, no MCP ([ADR-0006](docs/adr/0006-github-projects-instead-of-jira.md)).
+- Ambas plataformas usan las mismas variables de entorno (`.env`): `GITHUB_PROJECT_OWNER`, `GITHUB_PROJECT_NUMBER`, `GITHUB_PROJECT_URL`.
 
 ### 5. Instalación simple
 - README con pasos de instalación para cada plataforma.
@@ -92,10 +91,10 @@ opencode-agents/
 │   │   ├── business.md
 │   │   ├── report.md
 │   │   └── devops.md
-│   └── settings.json          # MCP Jira + config Claude Code
+│   └── settings.json          # MCP servers + config Claude Code
 │
 ├── config.json                # OpenCode: provider DeepSeek + modelos
-├── opencode.json              # OpenCode: MCP Jira + config proyecto
+├── opencode.json              # OpenCode: MCP servers + config proyecto
 ├── README.md                  # Instalación dual-platform
 ├── .env.example
 ├── .envrc
@@ -115,5 +114,5 @@ opencode-agents/
 2. Un desarrollador puede instalar los agentes en Claude Code con otros symlinks (o clone).
 3. `/po`, `/pm`, `/business`, `/report`, `/devops` funcionan con el mismo comportamiento en ambas plataformas.
 4. El PM orquesta al equipo correctamente en ambas plataformas (lee PRD.md, delega, compila).
-5. Jira MCP funciona en ambas plataformas con las mismas credenciales.
+5. GitHub Projects (gh) funciona en ambas plataformas con las mismas variables de entorno.
 6. Los archivos de `agents/` no se duplican — `.claude/agents/` solo contiene wrappers mínimos que referencian los archivos canónicos (`agents/<rol>.md`).

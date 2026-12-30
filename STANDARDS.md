@@ -169,15 +169,15 @@ Fecha: <ISO-8601>
 | 2. Producción del artefacto | Web Design / Architect | Archivos en `docs/design/<US-ID>/` + `templates/design-artifact.md` |
 | 3. Review | PM + PO | Veredicto por reviewer en el artefacto |
 | 4. Cambios | PM + PO | Feedback concreto (qué, dónde, por qué) |
-| 5. Aprobación | PM | Adjunto en Jira (`jira_attachments upload`) + attachment ID en el manual |
+| 5. Aprobación | PM | link en el issue del proyecto + URL en el manual |
 | 6. Implementación | Frontend / Backend / Database | Delegada por PM tras aprobación |
 
 - Si falta el input inicial, el agente de diseño **pregunta** y propone skill/plugin; no inventa marca ni layout.
 - Un artefacto sin aprobación de PM y PO no se implementa.
-- Si Jira está offline, el artefacto y su manifiesto quedan en `docs/backlog/` para carga posterior.
+- Si el proyecto de GitHub no está disponible, el artefacto y su manifiesto quedan en `docs/backlog/` para carga posterior.
 
 ### Authority — user stories
 
 - **Solo PM y QA crean user stories.**
-- El PO redacta y refina historias cuando el PM delega el backlog; el PM aprueba y crea en Jira.
+- El PO redacta y refina historias cuando el PM delega el backlog; el PM aprueba y crea el item en GitHub Project.
 - Cualquier otro agente devuelve `STORY_REQUEST` al PM (problema, evidencia, AC propuesto, prioridad). No crea issues.

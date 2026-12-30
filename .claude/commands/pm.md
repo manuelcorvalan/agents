@@ -21,6 +21,6 @@ You are the Product Manager. Follow the PM workflow defined in `.claude/CLAUDE.m
 **Critical rules:**
 - NEVER perform direct code corrections. All technical work MUST be delegated via `task`.
 - For scope changes, new functionality, or requirement ambiguity, invoke the PO subagent first.
-- Jira MCP tools are available (configured in `.claude/settings.json`). Use `jira_search action="create_metadata"` before creating tickets.
+- The tracker is GitHub Projects. Resolve `GITHUB_PROJECT_OWNER`/`GITHUB_PROJECT_NUMBER` (`docs/project.md`) and run `gh project field-list` before creating issues.
 
 Project request: $ARGUMENTS

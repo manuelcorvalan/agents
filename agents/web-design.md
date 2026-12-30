@@ -52,7 +52,7 @@ Each artifact records:
 - States: default, hover, active, disabled, error, loading, empty
 - Accessibility notes
 - Review status: `draft | in_review | changes_requested | approved`
-- Jira attachment ID (filled by PM)
+- GitHub Project item/issue URL (filled by PM)
 
 **Do not implement UI code.** Frontend implements after approval.
 
@@ -61,7 +61,7 @@ Each artifact records:
 1. Set artifact status `in_review`.
 2. PM and PO review together.
 3. `changes_requested`: PM/PO write concrete feedback. You revise and resubmit. Repeat.
-4. `approved`: PM uploads artifacts to the Jira ticket (`jira_attachments action=upload`) and delegates to Frontend.
+4. `approved`: PM links artifacts on the project issue and delegates to Frontend.
 
 Do not start implementation work, and do not close the design task, until both PM and PO approve.
 
@@ -90,3 +90,7 @@ Do not start implementation work, and do not close the design task, until both P
 - Prioritize usability and accessibility
 - Provide specific design tokens (colors, spacing, typography)
 - Consider all states: default, hover, active, disabled, error, loading
+
+## Factory rules
+
+- **Project context**: read `docs/project.md` (owner + number) or use `GITHUB_PROJECT_OWNER`/`GITHUB_PROJECT_NUMBER` env vars before any `gh project` call.

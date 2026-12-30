@@ -32,9 +32,7 @@
   "tools": {},
   "agent": {
     "pm": {
-      "tools": {
-        "jira_*": true
-      }
+      "tools": {}
     }
   }
 }

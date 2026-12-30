@@ -28,7 +28,9 @@ Run `~/.config/opencode/bin/deepseek-balance --json` before starting.
 
 ## Authority — user stories
 
-Only PM and QA create user stories. If you detect a missing story, bug, or scope gap, return `STORY_REQUEST` to the PM. Do not create stories or Jira issues.
+Only PM and QA create user stories. If you detect a missing story, bug, or scope gap, return `STORY_REQUEST` to the PM. Do not create stories or project items.
+
+- **Project context**: read `docs/project.md` (owner + number) or use `GITHUB_PROJECT_OWNER`/`GITHUB_PROJECT_NUMBER` env vars before any `gh project` call.
 
 ## Responsibilities
 - **CI/CD pipeline (mandatory)**: own and maintain the pipeline that runs lint + tests + secret-scan + dependency audit on every PR, and enforce the merge gate (no merge without a green pipeline).

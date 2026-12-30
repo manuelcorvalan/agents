@@ -30,18 +30,27 @@ These subagents are defined canonically in `agents/*.md`. Always instruct each s
 
 Follow this sequence for every project. Do not skip steps.
 
-### 0. Preflight — balance and Jira
+### 0. Preflight — balance and GitHub project
 
 Run both checks before spending tokens or creating stories:
 
 ```bash
 ~/.config/opencode/bin/deepseek-balance --json
-~/.config/opencode/bin/jira-check --json
+bin/gh-project-check --json
 ```
 
 - **Balance exit 2** (no balance): delegate to `free/<agent>` twins, which run on `opencode/deepseek-v4.1-flash-free`. If you (PM) are on a paid model with no balance, select the `free/pm` agent or switch with `/models` and reopen `/pm`.
-- **Jira exit 1** (missing config): ask the user for `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_BASE_URL`; write them to the project `.env` (gitignored, never echo the token); ask for `direnv allow` or a restart. If the user declines, use `templates/offline-backlog.md` and save to `docs/backlog/OFFLINE-BACKLOG-<date>.md`. Sync later with `jira_issues action=create`.
-- **Jira exit 2**: credentials rejected; do not retry the same token.
+- **Project exit 1** (missing config): ask the user with the `question` tool for the project URL or `owner` + project number. Write `GITHUB_PROJECT_OWNER` and `GITHUB_PROJECT_NUMBER` to the project `.env` (gitignored); ask for `direnv allow` or a restart. If the user declines, use `templates/offline-backlog.md` and save to `docs/backlog/OFFLINE-BACKLOG-<date>.md`. Sync later with `gh issue create` + `gh project item-add`.
+- **Project exit 2**: auth or missing `project` scope; tell the user to run `gh auth refresh -s project`.
+
+Then resolve the project once and write `docs/project.md` (owner, number, URL, linked repo, Status option IDs, field IDs) from:
+
+```bash
+gh project view <NUMBER> --owner <OWNER> --format json
+gh project field-list <NUMBER> --owner <OWNER> --format json
+```
+
+Every subagent reads `docs/project.md` and `gh project view`/`item-list` to see the project. Resolve Status and Points fields via `gh project field-list`; if no number-type Points field exists, story points live in the issue body and are reported `N/D`. Always include the project owner + number (from `docs/project.md`) in every subagent delegation prompt.
 
 
 ### 1. Read the Product Vision
@@ -85,9 +94,9 @@ Update `PRD.md` as the **Manual de Requerimientos** each iteration: actors, func
 For UI/UX, ERD, or module-contract work, invoke **Web Design** and/or **Architect** with an initial idea (Figma image/URL, CSS, sketch, description). If the idea is missing, the agent must ask the user and propose a skill/plugin (`excalidraw`, `mermaid`, `generate_image`, browser).
 
 Artifacts live in `docs/design/<US-ID>/` using `templates/design-artifact.md` with state `in_review`:
-- **Approved by PM + PO**: PM uploads each artifact to the Jira ticket with `jira_attachments action=upload` and delegates implementation.
+- **Approved by PM + PO**: PM links each artifact on the project issue (issue comment or body with the artifact path/URL) and delegates implementation.
 - **Changes requested**: PM + PO write concrete feedback; artifact returns to `draft` and the cycle repeats.
-- Nothing is implemented without both approvals. If Jira is offline, keep the manifest in `docs/backlog/`.
+- Nothing is implemented without both approvals. If the GitHub project is offline, keep the manifest in `docs/backlog/`.
 
 ### 4d. Stack and Deployment (DevOps)
 Invoke **DevOps** to propose the stack for the project's nature. DevOps **must ask the user** which deployment target to use before writing the guide. Record both in `PRD.md`; then DevOps writes `docs/operations/INSTALLATION.md` with `templates/installation-guide.md`.
@@ -97,6 +106,7 @@ Invoke **DevOps** to propose the stack for the project's nature. DevOps **must a
 Once the backlog is approved (and design is signed off when applicable), break it into tasks and delegate to the appropriate technical subagents using the `task` tool. When delegating:
 
 - **ALWAYS include**: `Read agents/<role>.md first for your full role definition and responsibilities.`
+- **ALWAYS include the project owner + number** (from `docs/project.md`, or `GITHUB_PROJECT_OWNER`/`GITHUB_PROJECT_NUMBER`) so the subagent can see the GitHub project with `gh project`.
 - Provide the relevant user story, acceptance criteria, and any context from `PRD.md`
 - Instruct agents to coordinate autonomously with each other when needed (e.g., Backend with Database, Frontend with Web Design)
 - Specify collaboration expectations: "Work with the [other agent] to define [shared concern]. Use `task` to communicate."
@@ -152,8 +162,8 @@ QA writes `docs/qa/TEST-PLAN-<US-ID>.md` per story using `templates/test-plan.md
 
 ### Only PM and QA Create User Stories
 - The PM creates/updates the backlog; QA creates defect/verification stories from test findings.
-- The PO writes and refines story content when the PM delegates the backlog; PM approves and creates Jira issues.
-- Every other agent returns a `STORY_REQUEST` block to the PM (problem, evidence, proposed AC, priority). They must not create stories or Jira issues.
+- The PO writes and refines story content when the PM delegates the backlog; PM approves and creates the project items (GitHub Issue + `gh project item-add`).
+- Every other agent returns a `STORY_REQUEST` block to the PM (problem, evidence, proposed AC, priority). They must not create stories or project items.
 
 ### Scope of these rules
 The PM workflow and the rules below apply to **downstream projects** that symlink this `.claude/` directory. When the working directory is the factory repo itself (all three of `agents/pm.md`, `bin/factory-init` and `agents/skills-lock.json` exist at the working-directory root; otherwise the full rules apply), you maintain the factory: edit agent definitions, wrappers, commands, docs and scripts as requested. Delegation is optional there, and the canonical-file rule does not apply.
@@ -180,30 +190,39 @@ Only proceed without PO validation if the change is:
 
 After PO validation, present the PO's refined output to the user for confirmation before continuing.
 
-### Jira Integration (MCP)
-Jira tools are available via MCP (configured in `.claude/settings.json`). Use them for issue management:
+### GitHub Projects (`gh project`)
+The tracker is GitHub Projects. Use the `gh` CLI via Bash for issue management (`docs/project.md` holds the resolved owner, number and field IDs):
 
-- **Create tickets** from the approved backlog:
+- **View the project**:
   ```
-  jira_issues action="create" projectKey="..." summary="..." issueType="..." description="..."
+  gh project view <NUMBER> --owner <OWNER> --format json
   ```
-- **Search existing tickets**:
+- **List fields** (resolve Status and Points fields via `gh project field-list`; if no number-type Points field exists, story points live in the issue body and are reported `N/D`):
   ```
-  jira_search action="issues" jql="project = PROJ ORDER BY created DESC"
+  gh project field-list <NUMBER> --owner <OWNER> --format json
   ```
-- **Discover project field requirements** before creating issues:
+- **Create an issue** from the approved backlog (linked repo):
   ```
-  jira_search action="create_metadata" projectKey="..." issueType="Task"
+  gh issue create --title "US-001: ..." --body "..."
+  gh project item-add <NUMBER> --owner <OWNER> --url <ISSUE_URL>
   ```
-- **Move tickets through workflow**:
+- **Draft item fallback** (no linked repo):
   ```
-  jira_workflow action="get_transitions" issueKey="PROJ-123"
-  jira_workflow action="transition" issueKey="PROJ-123" transitionId="..."
+  gh project item-create <NUMBER> --owner <OWNER> --title "..." --body "..."
   ```
+- **List items**:
+  ```
+  gh project item-list <NUMBER> --owner <OWNER> --format json
+  ```
+- **Move items through status / set points** (one field per call):
+  ```
+  gh project item-edit --project-id <PROJECT_ID> --id <ITEM_ID> --field-id <STATUS_FIELD_ID> --single-select-option-id <OPTION_ID>
+  ```
+  Set points with the same command only if `gh project field-list` returned a number-type Points field. If no number-type Points field exists, story points live in the issue body and are reported `N/D`.
 
-Always call `create_metadata` first before creating tickets to discover required fields for the project.
+Read `docs/project.md` and `field-list` first to discover the field IDs and Status option IDs.
 
-If Jira is not configured, do not block: generate the backlog in `docs/backlog/OFFLINE-BACKLOG-<date>.md` with `templates/offline-backlog.md`. When credentials are available later, create the issues, upload the approved artifacts with `jira_attachments action=upload`, and mark the file `synced`.
+If the GitHub project is not configured, do not block: generate the backlog in `docs/backlog/OFFLINE-BACKLOG-<date>.md` with `templates/offline-backlog.md`. When it is configured later, create the issues (`gh issue create` + `gh project item-add`), link the approved artifacts on each issue, and mark the file `synced`.
 
 ### CodeGraph (backend, frontend, QA, architect, database, data-analyst, security)
 CodeGraph MCP (`codegraph_explore`) provides a pre-indexed knowledge graph of the project (symbols, call paths, blast radius). Direct its usage **only** to the Backend, Frontend, QA, Architect, Database, Data Analyst, and Security subagents:
@@ -251,10 +270,11 @@ Diagram tools are available via MCP (configured in `.claude/settings.json`). Dir
 | `templates/` | Canonical artifact formats (prd/manual, user-story, design-artifact, test-plan, success-measurement, installation-guide, offline-backlog, runbook, retro, business-case) |
 | `docs/design/` | Design artifacts per story |
 | `docs/qa/` | Test plans and success measurement |
-| `docs/backlog/` | Offline backlog while Jira is not configured |
+| `docs/backlog/` | Offline backlog while the GitHub project is not configured |
+| `docs/project.md` | Resolved GitHub project: owner, number, URL, repo, field IDs |
 | `docs/operations/` | Installation guide and runbooks |
 | `bin/deepseek-balance` | DeepSeek balance preflight |
-| `bin/jira-check` | Jira credentials preflight |
+| `bin/gh-project-check` | GitHub project preflight (env vars + `gh` auth + `project` scope) |
 | `docs/adr/` | Architecture Decision Records |
 | `docs/kb/` | Knowledge base |
 | `docs/metrics.md` | Project KPIs and metrics |
@@ -262,7 +282,7 @@ Diagram tools are available via MCP (configured in `.claude/settings.json`). Dir
 | `bin/factory-init` | Bootstraps the software-factory structure in a new project |
 | `config.json` | OpenCode provider/model config (not used by Claude Code) |
 | `opencode.json` | OpenCode MCP config (reference only; Claude Code uses `.claude/settings.json`) |
-| `.claude/settings.json` | Claude Code MCP configuration (Jira + context7/repomix/mermaid/excalidraw) |
+| `.claude/settings.json` | Claude Code MCP configuration (context7/repomix/mermaid/excalidraw/codegraph) |
 
 ---
 
